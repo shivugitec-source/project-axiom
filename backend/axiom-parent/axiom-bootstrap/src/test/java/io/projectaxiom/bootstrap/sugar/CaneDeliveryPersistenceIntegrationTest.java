@@ -252,4 +252,40 @@ class CaneDeliveryPersistenceIntegrationTest {
         assertThat(tenantBVisibleAfterRejectedInsert).containsExactly(deliveryB.id());
     }
 
+    @Test
+    void serviceLengthLimitsUsePostgresCharacterSemanticsForSupplementaryUnicode() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_UNICODE_" + suffix, "Unicode Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_UNICODE_" + suffix, "Unicode Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Unicode Supplier", Set.of(PartyRole.SUPPLIER));
+
+        String supplementaryLetter = new String(Character.toChars(0x10400));
+        Weighbridge weighbridge = weighbridgeService.create(
+                tenant.id(), mill.id(), supplementaryLetter.repeat(64), supplementaryLetter.repeat(160));
+        assertThat(weighbridge.code().codePointCount(0, weighbridge.code().length())).isEqualTo(64);
+        assertThat(weighbridge.name().codePointCount(0, weighbridge.name().length())).isEqualTo(160);
+
+        assertThatThrownBy(() -> weighbridgeService.create(
+                tenant.id(), mill.id(), supplementaryLetter.repeat(65), "Valid name"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("code");
+        assertThatThrownBy(() -> weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_NAME_" + suffix, supplementaryLetter.repeat(161)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("name");
+
+        String registration = supplementaryLetter.repeat(32);
+        CaneDeliveryWeighment delivery = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), registration,
+                new BigDecimal("100"), new BigDecimal("10"), Instant.parse("2026-12-01T01:00:00Z"));
+        assertThat(delivery.vehicleRegistration().codePointCount(0, delivery.vehicleRegistration().length()))
+                .isEqualTo(32);
+
+        assertThatThrownBy(() -> deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), supplementaryLetter.repeat(33),
+                new BigDecimal("100"), new BigDecimal("10"), Instant.parse("2026-12-01T01:00:00Z")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Vehicle registration");
+    }
+
 }

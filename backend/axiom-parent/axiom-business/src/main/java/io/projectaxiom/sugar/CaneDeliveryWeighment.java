@@ -29,11 +29,12 @@ public record CaneDeliveryWeighment(
         Objects.requireNonNull(weighbridgeId, "weighbridgeId");
         Objects.requireNonNull(weighment, "weighment");
         Objects.requireNonNull(weighedAt, "weighedAt");
-        if (vehicleRegistration == null || vehicleRegistration.isBlank()) {
+        String normalizedRegistration = vehicleRegistration == null ? null : vehicleRegistration.trim();
+        if (normalizedRegistration == null || normalizedRegistration.isBlank()) {
             throw new IllegalArgumentException("Vehicle registration is required");
         }
-        vehicleRegistration = vehicleRegistration.trim();
-        if (vehicleRegistration.length() > 32) {
+        vehicleRegistration = normalizedRegistration;
+        if (vehicleRegistration.codePointCount(0, vehicleRegistration.length()) > 32) {
             throw new IllegalArgumentException("Vehicle registration must contain 1 to 32 characters");
         }
     }
