@@ -2,26 +2,26 @@
 
 ## Objective
 
-Turn a failed GitHub Actions run into a tracked incident and, when an external
-engineering-agent receiver is configured, an immediate authenticated dispatch.
-This is event-driven; it does not depend on the hourly ChatGPT automation poll.
+Turn a failed GitHub Actions run into an authenticated, event-driven dispatch to
+an external engineering agent. This does not depend on the hourly ChatGPT
+automation poll.
 
 ## Event path
 
 1. `.github/workflows/ci-failure-dispatch.yml` listens for completion of the
-   `Backend CI` workflow.
-2. It ignores successful, cancelled and skipped runs.
-3. For a failed run, it opens a GitHub issue containing the run URL, exact head
-   SHA, branch, attempt and a repair checklist. GitHub notifications then follow
-   the repository watch/subscription settings of collaborators.
-4. If both agent webhook secrets are configured, it POSTs a compact JSON event
-   to the receiver using bearer authentication. It deliberately does not send
-   logs, artifacts, source code or credentials. The agent must fetch logs from
-   GitHub and verify the event SHA before taking action.
+   `Backend CI` workflow and ignores successful, cancelled and skipped runs.
+2. For a failed run, it sends a compact JSON event to the configured receiver
+   over HTTPS using bearer authentication.
+3. The event contains repository, workflow, run ID and attempt, exact head SHA,
+   branch, trigger, run URL, actor and optional PR number. It deliberately does
+   not send logs, artifacts, source code or credentials.
+4. The agent fetches run metadata, jobs, steps and logs directly from GitHub and
+   independently verifies that the failed SHA is still relevant before acting.
 
 The privileged `workflow_run` workflow never checks out or executes code or
-artifacts from the failed workflow. Treat PR titles, branch names and other
-event fields as untrusted data.
+artifacts from the failed workflow. The GitHub token is deliberately restricted
+to `contents: read`, matching the repository's security guard. Do not broaden
+that permission to create issues or modify pull requests.
 
 ## Required repository secrets
 
@@ -32,9 +32,10 @@ repository secret**:
 - `AXIOM_AGENT_WEBHOOK_TOKEN`: high-entropy bearer token shared with that
   receiver.
 
-Both must be configured together. If neither is configured, the workflow still
-creates the GitHub incident, but explicitly warns that no external agent was
-awakened. If only one is configured, dispatch fails visibly.
+Both must be configured together. If either is missing, the dispatch workflow
+fails visibly; it does not report that an agent was awakened. The workflow
+failure is visible in GitHub Actions and can be delivered through the user's
+GitHub Actions notification preferences.
 
 ## Receiver contract
 
@@ -66,8 +67,8 @@ head or merge eligibility.
 ## Autonomous repair state machine
 
 - **RECEIVED** — authenticate and persist event; deduplicate retries.
-- **TRIAGED** — fetch run metadata, jobs, steps and logs from GitHub; match exact
-  SHA to current branch/PR head.
+- **TRIAGED** — fetch run metadata, jobs, steps and logs; match exact SHA to
+  current branch/PR head.
 - **REPAIRING** — create a narrowly scoped branch, reproduce failure, fix cause,
   add regression test and push.
 - **VALIDATING** — require exact-head CI and PR checks; return to REPAIRING on a
@@ -81,15 +82,15 @@ A failed validation returns to diagnosis. A pending validation blocks unrelated
 work. Never weaken tests, tenant isolation, permissions or review requirements
 to obtain a green check.
 
-## Important current boundary
+## Activation boundary
 
-This repository change implements the GitHub event listener, issue notification
-and authenticated outbound dispatch. It does **not** deploy the external
-engineering-agent receiver, provision its runtime, create the two repository
-secrets, or grant that service GitHub write permissions. Until those pieces are
-configured and the receiver acknowledges a test event, automatic agent wake-up
-and code repair are not active. Do not describe the workflow as end-to-end
-operational before that acceptance test passes.
+This repository change implements the GitHub event listener and authenticated
+outbound dispatch. It does **not** deploy the external engineering-agent
+receiver, provision its runtime, create the two repository secrets, or grant
+that service GitHub write permissions. Until those pieces are configured and
+the receiver acknowledges a test event, automatic agent wake-up and code repair
+are not active. Do not describe the feature as end-to-end operational before
+that acceptance test passes.
 
 No cloud service, paid plan, secret, GitHub App permission or production
 deployment is created by this repository change.
