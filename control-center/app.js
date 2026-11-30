@@ -53,6 +53,9 @@ function renderStatic(){
 }
 function statusClass(run){if(run.conclusion==="success")return "success";if(run.conclusion==="failure"||run.conclusion==="cancelled")return "failure";return "pending";}
 function runLabel(run){return run.conclusion || run.status || "unknown";}
+function latestBackendRun(runs){
+  return runs.find(run => run.name === "Backend CI") || null;
+}
 async function refresh(){
   $("refresh").disabled=true;$("refresh").textContent="↻ Loading…";
   const results = await Promise.allSettled([
@@ -70,9 +73,9 @@ async function refresh(){
     $("main-updated").textContent=`Default branch: ${branch} · ${mainCommitDate?date(mainCommitDate):"commit date unavailable"}`;
   } else {$("main-sha").textContent="Unavailable";$("main-updated").textContent=repo.reason.message;}
   if(runs.status==="fulfilled"){
-    const list=runs.value.workflow_runs||[],latest=list[0];
-    $("ci-status").textContent=latest?runLabel(latest):"No runs";
-    $("ci-detail").innerHTML=latest?`<span class="status-dot ${statusClass(latest)}"></span>${esc(latest.name)} · #${esc(latest.run_number)} · ${esc(date(latest.updated_at))}`:"No workflow runs found";
+    const list=runs.value.workflow_runs||[],latest=latestBackendRun(list);
+    $("ci-status").textContent=latest?runLabel(latest):"No Backend CI runs";
+    $("ci-detail").innerHTML=latest?`<span class="status-dot ${statusClass(latest)}"></span>${esc(latest.name)} · #${esc(latest.run_number)} · ${esc(latest.head_branch)} · ${esc(shortSha(latest.head_sha))} · ${esc(date(latest.updated_at))}`:"No Backend CI runs found";
     $("workflow-list").innerHTML=list.length?list.map(run=>`<div class="activity-item"><a href="${esc(run.html_url)}" target="_blank" rel="noreferrer">${esc(run.name)} · #${esc(run.run_number)} ↗</a><div class="activity-meta"><span><i class="status-dot ${statusClass(run)}"></i>${esc(runLabel(run))}</span><span>${esc(run.head_branch)}</span><span>${esc(shortSha(run.head_sha))}</span><span>${esc(date(run.updated_at))}</span></div></div>`).join(""):'<p class="section-copy">No workflow runs available.</p>';
   }else{$("ci-status").textContent="Unavailable";$("ci-detail").textContent=runs.reason.message;$("workflow-list").textContent="Could not load workflow data.";}
   if(pulls.status==="fulfilled"){

@@ -61,6 +61,13 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertTrue(targets)
         self.assertFalse(targets - self.parser.ids, targets - self.parser.ids)
 
+    def test_latest_ci_metric_uses_backend_ci_not_dispatch_workflow(self):
+        self.assertIn('function latestBackendRun(runs)', self.javascript)
+        self.assertIn('runs.find(run => run.name === "Backend CI")', self.javascript)
+        self.assertIn('const list=runs.value.workflow_runs||[],latest=latestBackendRun(list);', self.javascript)
+        self.assertIn("LATEST BACKEND CI", self.html)
+        self.assertIn("shortSha(latest.head_sha)", self.javascript)
+
     def test_external_links_open_safely(self):
         for link in self.parser.external_blank_links:
             rel = set(link.get("rel", "").split())
