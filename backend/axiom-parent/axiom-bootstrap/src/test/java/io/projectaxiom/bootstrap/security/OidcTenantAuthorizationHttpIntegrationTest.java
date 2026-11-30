@@ -2,12 +2,21 @@ package io.projectaxiom.bootstrap.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+
+import io.projectaxiom.organization.Organization;
+import io.projectaxiom.party.Party;
+import io.projectaxiom.party.PartyRole;
+import io.projectaxiom.party.PartyService;
+import io.projectaxiom.party.PartyType;
+import io.projectaxiom.sugar.CaneDeliveryWeighmentService;
+import io.projectaxiom.sugar.WeighbridgeService;
 
 import io.projectaxiom.common.TenantContext;
 import io.projectaxiom.identity.IdentityService;
@@ -22,6 +31,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -55,6 +65,15 @@ class OidcTenantAuthorizationHttpIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PartyService partyService;
+
+    @Autowired
+    private WeighbridgeService weighbridgeService;
+
+    @Autowired
+    private CaneDeliveryWeighmentService deliveryService;
 
     @Autowired
     private TenantPermissionAuthorization permissionAuthorization;
@@ -116,6 +135,106 @@ class OidcTenantAuthorizationHttpIntegrationTest {
         mockMvc.perform(get("/api/v1/tenants/{tenantId}/parties", readTenant.id())
                         .header(TenantContextFilter.TENANT_HEADER, readTenant.id().toString()))
                 .andExpect(status().isUnauthorized());
+        assertThat(TenantContext.currentTenantId()).isNull();
+    }
+
+    @Test
+    void sugarEndpointsEnforceTenantScopedReadAndManagePermissions() throws Exception {
+        assertThat(permissionAuthorization.isLocalDevelopmentBypass()).isFalse();
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        Tenant readTenant = organizationService.createTenant("SUGAR_READ_" + suffix, "Sugar Read Tenant");
+        Tenant manageTenant = organizationService.createTenant("SUGAR_MGMT_" + suffix, "Sugar Manage Tenant");
+        Tenant noMembershipTenant = organizationService.createTenant("SUGAR_NONE_" + suffix, "Sugar No Membership Tenant");
+
+        IdentityUser identity = identityService.registerIdentity(ISSUER, SUBJECT);
+        identityService.createRole(readTenant.id(), "SUGAR_READER", "Sugar Reader",
+                "Read sugar delivery records", Set.of("weighbridge:read", "cane-delivery:read"));
+        identityService.createMembership(readTenant.id(), identity.id(), Set.of("SUGAR_READER"));
+        identityService.createRole(manageTenant.id(), "SUGAR_MANAGER", "Sugar Manager",
+                "Manage sugar delivery records", Set.of("weighbridge:manage", "cane-delivery:manage"));
+        identityService.createMembership(manageTenant.id(), identity.id(), Set.of("SUGAR_MANAGER"));
+
+        Organization readMill = organizationService.createOrganization(
+                readTenant.id(), null, "MILL_READ_" + suffix, "Read Mill", "LEGAL_ENTITY");
+        Organization manageMill = organizationService.createOrganization(
+                manageTenant.id(), null, "MILL_MGMT_" + suffix, "Manage Mill", "LEGAL_ENTITY");
+        Party manageSupplier = partyService.createParty(
+                manageTenant.id(), PartyType.ORGANIZATION, "Manage Supplier", Set.of(PartyRole.SUPPLIER));
+        var readWeighbridge = weighbridgeService.create(
+                readTenant.id(), readMill.id(), "WB_READ_" + suffix, "Read Mill Weighbridge");
+        var manageWeighbridge = weighbridgeService.create(
+                manageTenant.id(), manageMill.id(), "WB_MGMT_" + suffix, "Manage Mill Weighbridge");
+
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/weighbridges", readTenant.id())
+                        .param("organizationId", readMill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, readTenant.id().toString()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/sugar/cane-deliveries", readTenant.id())
+                        .param("millOrganizationId", readMill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, readTenant.id().toString()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/weighbridges", manageTenant.id())
+                        .param("organizationId", manageMill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, manageTenant.id().toString()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/sugar/cane-deliveries", manageTenant.id())
+                        .param("millOrganizationId", manageMill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, manageTenant.id().toString()))
+                .andExpect(status().isForbidden());
+
+        String weighbridgeRequest = """
+                {"organizationId":"%s","code":"WB_API_%s","name":"API-created weighbridge"}
+                """.formatted(readMill.id(), suffix);
+        mockMvc.perform(post("/api/v1/tenants/{tenantId}/weighbridges", readTenant.id())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, readTenant.id().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(weighbridgeRequest))
+                .andExpect(status().isForbidden());
+
+        String manageWeighbridgeRequest = """
+                {"organizationId":"%s","code":"WB_API_%s","name":"API-created weighbridge"}
+                """.formatted(manageMill.id(), suffix);
+        mockMvc.perform(post("/api/v1/tenants/{tenantId}/weighbridges", manageTenant.id())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, manageTenant.id().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(manageWeighbridgeRequest))
+                .andExpect(status().isCreated());
+
+        String deliveryRequest = """
+                {
+                  "millOrganizationId":"%s",
+                  "supplierPartyId":"%s",
+                  "weighbridgeId":"%s",
+                  "vehicleRegistration":"KA-23-AB-1234",
+                  "grossKilograms":12500.125,
+                  "tareKilograms":3500.125,
+                  "weighedAt":"2026-11-30T01:00:00Z"
+                }
+                """.formatted(manageMill.id(), manageSupplier.id(), manageWeighbridge.id());
+        mockMvc.perform(post("/api/v1/tenants/{tenantId}/sugar/cane-deliveries", manageTenant.id())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, manageTenant.id().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(deliveryRequest))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/weighbridges", noMembershipTenant.id())
+                        .param("organizationId", readMill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, noMembershipTenant.id().toString()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/weighbridges", readTenant.id())
+                        .param("organizationId", readMill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                .andExpect(status().isForbidden());
+
         assertThat(TenantContext.currentTenantId()).isNull();
     }
 
