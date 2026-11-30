@@ -101,6 +101,13 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertNotRegex(self.javascript, r'\b(?:eval|Function)\s*\(')
         self.assertNotIn("document.write", self.javascript)
 
+    def test_refresh_prevents_overlapping_github_api_requests(self):
+        self.assertIn("let refreshInFlight = false;", self.javascript)
+        self.assertIn("if (refreshInFlight) return;", self.javascript)
+        self.assertIn("refreshInFlight = true;", self.javascript)
+        self.assertIn("} finally {", self.javascript)
+        self.assertIn("refreshInFlight = false;", self.javascript)
+
     def test_dashboard_refresh_timer_is_valid_source(self):
         self.assertIn("setInterval(refresh, 300000);", self.javascript)
         self.assertNotIn(r"\\nsetInterval", self.javascript)
