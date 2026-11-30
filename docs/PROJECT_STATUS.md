@@ -512,7 +512,7 @@
 - The PR updated feature status for the supplier-linked cane delivery record and the roadmap. The Render static site is live at https://axiom-control-center.onrender.com.
 - Post-merge source review found that the auto-refresh statement had been appended with literal escaped newline sequences. Backend CI did not parse browser JavaScript, so its green result did not detect this client-side defect.
 - Corrective PR [#74](https://github.com/shivugitec-source/project-axiom/pull/74) merged as `504d5617b872c50e3d86f472106421c58d7deeba`. Exact-head push CI #509 and PR CI #510 passed, including `node --check control-center/app.js`; post-merge main CI #511 passed. The source is corrected in main.
-- Render service `axiom-control-center` remains configured for auto-deploy from main, but its deployment history still reports only the initial deployment from `009151bcc90b2a94819501bb9d06aafe8c383d2c`. Do not claim the corrected dashboard source has been redeployed until a deployment for the newer main revision is confirmed.
+- Render did not emit an automatic deployment event for the subsequent main pushes, despite the service reporting `autoDeploy=yes`. After PR #77, a manual deployment was triggered and Render confirmed it live: deployment `dep-dc6du4h5efls738htc70`, source commit `6d06eb246d2413d34b751f1c2d9cf635ce33d05f`, URL https://axiom-control-center.onrender.com. The deployed source includes the valid JavaScript auto-refresh fix and updated sugar-delivery feature/roadmap status.
 
 
 ### Sugar Industry — tenant-scoped weighbridge and cane delivery persistence/API (merged)
