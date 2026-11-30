@@ -47,6 +47,21 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
         self.assertIn("not active", self.documentation)
 
+    def test_partial_agent_configuration_fails_closed_before_http_dispatch(self):
+        partial_guard = 'if [[ -z "${AGENT_WEBHOOK_URL}" || -z "${AGENT_WEBHOOK_TOKEN}" ]]'
+        curl_request = "curl --silent --show-error --fail-with-body"
+
+        self.assertIn(partial_guard, self.workflow)
+        self.assertIn("Configure both AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
+        self.assertLess(self.workflow.index(partial_guard), self.workflow.index(curl_request))
+
+    def test_bearer_token_is_not_included_in_incident_payload(self):
+        payload = self.workflow.split("payload=$(jq -n", 1)[1].split("curl --silent", 1)[0]
+
+        self.assertNotIn("AGENT_WEBHOOK_TOKEN", payload)
+        self.assertNotIn("Authorization", payload)
+        self.assertIn('--header "Authorization: Bearer ${AGENT_WEBHOOK_TOKEN}"', self.workflow)
+
     def test_manual_smoke_test_uses_non_repair_event_type(self):
         self.assertIn("workflow_dispatch:", self.workflow)
         self.assertIn('event_type="axiom.ci.failure.test"', self.workflow)
