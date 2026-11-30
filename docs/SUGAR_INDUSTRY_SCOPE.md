@@ -17,6 +17,7 @@ Build the first sugar-mill operational workflow incrementally, beginning with su
 - Tenant-owned weighbridge and delivery tables enforce same-tenant and same-mill foreign-key relationships.
 - Both tables have forced row-level security restricted to the `axiom_app` runtime role; explicit DML grants are scoped to these tables.
 - Service validation requires an active mill organization, an active supplier party with the SUPPLIER role, and an active weighbridge assigned to the selected mill.
+- Persisted cane delivery weighments are append-only for the axiom_app runtime role: it may read and insert records but cannot update or delete them. No correction or reversal workflow is defined; that requires separately validated mill operating and audit requirements.
 - Gross/tare values are stored as PostgreSQL NUMERIC without forced scale rounding; tare cannot exceed gross.
 - Local-profile-only REST endpoints support weighbridge creation/listing and cane delivery registration/listing.
 - OIDC HTTP integration tests validate read/manage permission checks, membership and tenant-context denial paths while the local profile is configured with OIDC and development bypass disabled.
