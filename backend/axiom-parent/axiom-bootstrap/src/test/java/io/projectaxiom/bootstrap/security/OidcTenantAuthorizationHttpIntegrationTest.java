@@ -266,7 +266,7 @@ class OidcTenantAuthorizationHttpIntegrationTest {
                   "tareKilograms":%s%s
                 }
                 """;
-        String timestampField = ",\\n                  \\"weighedAt\\":\\"2026-11-30T01:00:00Z\\"";
+        String timestampField = ",\n                  \"weighedAt\":\"2026-11-30T01:00:00Z\"";
 
         String negativeGross = requestTemplate.formatted(
                 mill.id(), supplier.id(), weighbridge.id(), "-0.001", "0.0", timestampField);
