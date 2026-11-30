@@ -43,7 +43,7 @@ jobs:
           body=$(cat <<EOF
           ## CI failure detected
 
-          GitHub Actions reported a failed workflow. This incident was created automatically by the `workflow_run` event handler.
+          GitHub Actions reported a failed workflow. This incident was created automatically by the workflow_run event handler.
 
           | Field | Value |
           |---|---|
@@ -51,9 +51,9 @@ jobs:
           | Run | [#${RUN_ID}](${RUN_URL}) |
           | Attempt | ${RUN_ATTEMPT} |
           | Conclusion | ${CONCLUSION} |
-          | Head SHA | `${HEAD_SHA}` |
-          | Branch | `${HEAD_BRANCH}` |
-          | Trigger | `${EVENT_NAME}` |
+          | Head SHA | ${HEAD_SHA} |
+          | Branch | ${HEAD_BRANCH} |
+          | Trigger | ${EVENT_NAME} |
           | Actor | @${ACTOR} |
           | Pull request | ${PR_NUMBER:-not associated} |
 
