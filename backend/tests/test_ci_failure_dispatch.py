@@ -1,0 +1,56 @@
+"""Guardrails for the privileged workflow_run incident dispatcher."""
+
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "ci-failure-dispatch.yml"
+DOC = ROOT / "docs" / "CI_EVENT_DRIVEN_REPAIR.md"
+
+
+class CiFailureDispatchTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workflow = WORKFLOW.read_text(encoding="utf-8")
+        cls.documentation = DOC.read_text(encoding="utf-8")
+
+    def test_dispatch_is_triggered_only_for_failed_backend_ci_completion(self):
+        self.assertIn("workflow_run:", self.workflow)
+        self.assertIn('workflows: ["Backend CI"]', self.workflow)
+        self.assertIn("types: [completed]", self.workflow)
+        self.assertIn("if: github.event.workflow_run.conclusion == 'failure'", self.workflow)
+
+    def test_privileged_workflow_does_not_execute_untrusted_run_content(self):
+        self.assertNotIn("actions/checkout", self.workflow)
+        self.assertNotIn("download-artifact", self.workflow)
+        self.assertNotIn("workflow_run.head_sha", self.workflow.split("run: |", 1)[-1])
+
+    def test_github_token_permissions_remain_read_only(self):
+        permissions = self.workflow.split("permissions:", 1)[1].split("concurrency:", 1)[0]
+        self.assertEqual(["contents: read"], [line.strip() for line in permissions.splitlines() if line.strip()])
+
+    def test_dispatch_payload_contains_identity_and_exact_run_coordinates(self):
+        self.assertIn('--arg event "axiom.ci.failure"', self.workflow)
+        for field in (
+            "repository", "workflow", "run_id", "run_attempt", "head_sha",
+            "head_branch", "event_name", "run_url", "actor",
+        ):
+            self.assertIn(f"--arg {field}", self.workflow)
+        self.assertIn("Authorization: Bearer", self.workflow)
+        self.assertIn("application/json", self.workflow)
+
+    def test_missing_agent_configuration_fails_visibly(self):
+        self.assertIn("No engineering agent was awakened", self.workflow)
+        self.assertIn("AXIOM_AGENT_WEBHOOK_URL", self.workflow)
+        self.assertIn("AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
+        self.assertIn("not active", self.documentation)
+
+    def test_repair_contract_requires_exact_sha_validation_and_post_merge_ci(self):
+        self.assertIn("POST_MERGE_VERIFY", self.documentation)
+        self.assertIn("NEXT_TASK", self.documentation)
+        self.assertIn("exact SHA", self.documentation)
+
+
+if __name__ == "__main__":
+    unittest.main()

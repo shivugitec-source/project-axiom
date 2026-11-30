@@ -1,0 +1,67 @@
+name: CI Failure Event Dispatch
+
+on:
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-failure-dispatch-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # SECURITY: workflow_run runs with base-repository privileges. Never checkout,
+      # execute, or download artifacts from the potentially untrusted failed run.
+      - name: Dispatch incident to the engineering agent
+        env:
+          AGENT_WEBHOOK_URL: ${{ secrets.AXIOM_AGENT_WEBHOOK_URL }}
+          AGENT_WEBHOOK_TOKEN: ${{ secrets.AXIOM_AGENT_WEBHOOK_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT_NAME: ${{ github.event.workflow_run.event }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]; then
+            echo "::error::Agent webhook is not configured. No engineering agent was awakened. Configure AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN."
+            exit 1
+          fi
+          if [[ -z "${AGENT_WEBHOOK_URL}" || -z "${AGENT_WEBHOOK_TOKEN}" ]]; then
+            echo "::error::Configure both AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN repository secrets."
+            exit 1
+          fi
+          payload=$(jq -n \
+            --arg event "axiom.ci.failure" \
+            --arg repository "${GH_REPO}" \
+            --arg workflow "${WORKFLOW_NAME}" \
+            --arg run_id "${RUN_ID}" \
+            --arg run_attempt "${RUN_ATTEMPT}" \
+            --arg head_sha "${HEAD_SHA}" \
+            --arg head_branch "${HEAD_BRANCH}" \
+            --arg event_name "${EVENT_NAME}" \
+            --arg run_url "${RUN_URL}" \
+            --arg actor "${ACTOR}" \
+            --arg pr_number "${PR_NUMBER:-}" \
+            '{event_type:$event, repository:$repository, workflow:$workflow, run_id:$run_id, run_attempt:$run_attempt, head_sha:$head_sha, head_branch:$head_branch, event_name:$event_name, run_url:$run_url, actor:$actor, pull_request_number:$pr_number}')
+          curl --silent --show-error --fail-with-body \
+            --retry 3 --retry-all-errors --max-time 20 \
+            --request POST "${AGENT_WEBHOOK_URL}" \
+            --header "Authorization: Bearer ${AGENT_WEBHOOK_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data "${payload}"
+          echo "Agent endpoint accepted the CI failure event."
