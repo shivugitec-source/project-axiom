@@ -95,4 +95,5 @@ document.querySelectorAll(".nav-link").forEach(link=>link.addEventListener("clic
 }));
 $("refresh").addEventListener("click",refresh);
 renderStatic();refresh();
-\nsetInterval(refresh, 300000);\n
+
+setInterval(refresh, 300000);
