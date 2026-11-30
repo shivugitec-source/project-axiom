@@ -56,9 +56,13 @@ function runLabel(run){return run.conclusion || run.status || "unknown";}
 function latestBackendRun(runs){
   return runs.find(run => run.name === "Backend CI") || null;
 }
+let refreshInFlight = false;
 async function refresh(){
+  if (refreshInFlight) return;
+  refreshInFlight = true;
   $("refresh").disabled=true;$("refresh").textContent="↻ Loading…";
-  const results = await Promise.allSettled([
+  try {
+    const results = await Promise.allSettled([
     github("commits?per_page=5"),
     github("actions/runs?per_page=8"),
     github("actions/workflows/backend-ci.yml/runs?per_page=1"),
@@ -97,7 +101,11 @@ async function refresh(){
     if(list[0]) $("main-sha").textContent=shortSha(list[0].sha);
   }else{$("commit-list").textContent="Could not load commits.";}
   const now=new Date().toLocaleString();$("last-refresh").textContent=`Updated ${now}`;$("footer-time").textContent=now;
-  $("refresh").disabled=false;$("refresh").innerHTML="↻ <span>Refresh data</span>";
+  } finally {
+    refreshInFlight = false;
+    $("refresh").disabled=false;
+    $("refresh").innerHTML="↻ <span>Refresh data</span>";
+  }
 }
 document.querySelectorAll(".nav-link").forEach(link=>link.addEventListener("click",event=>{
   event.preventDefault();const view=link.dataset.view;
