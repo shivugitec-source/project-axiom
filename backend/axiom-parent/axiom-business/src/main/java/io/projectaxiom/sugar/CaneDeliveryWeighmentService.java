@@ -3,6 +3,7 @@ package io.projectaxiom.sugar;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -77,7 +78,7 @@ public class CaneDeliveryWeighmentService {
                           tare_kilograms, weighed_at
                 """, this::map, UUID.randomUUID(), tenantId, millOrganizationId,
                 supplierPartyId, weighbridgeId, vehicle, weighment.grossKilograms(),
-                weighment.tareKilograms(), weighedAt);
+                weighment.tareKilograms(), Timestamp.from(weighedAt));
     }
 
     @Transactional(readOnly = true)
