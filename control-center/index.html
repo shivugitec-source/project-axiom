@@ -60,7 +60,20 @@
       </section>
       <section class="view" id="view-delivery">
         <div class="section-heading"><div><div class="eyebrow">CONTINUOUS DELIVERY</div><h3>Engineering delivery</h3><p class="section-copy">Live pull request and GitHub Actions information from the public repository.</p></div><a class="text-link" href="https://github.com/shivugitec-source/project-axiom/actions" target="_blank" rel="noreferrer">All workflows ↗</a></div>
-        <div class="delivery-grid"><article class="panel"><div class="panel-head"><div><h3>Workflow runs</h3><p>Most recent GitHub Actions runs</p></div></div><div id="workflow-list" class="activity-list"><div class="skeleton"></div></div></article><article class="panel"><div class="panel-head"><div><h3>Open pull requests</h3><p>Current review queue</p></div></div><div id="pr-list" class="activity-list"><div class="skeleton"></div></div></article></div>
+        <div class="delivery-grid">
+          <article class="panel"><div class="panel-head"><div><h3>Workflow runs</h3><p>Most recent GitHub Actions runs</p></div></div><div id="workflow-list" class="activity-list"><div class="skeleton"></div></div></article>
+          <article class="panel"><div class="panel-head"><div><h3>Open pull requests</h3><p>Current review queue</p></div></div><div id="pr-list" class="activity-list"><div class="skeleton"></div></div></article>
+          <article class="panel"><div class="panel-head"><div><h3>Parallel workstreams</h3><p>Independent work grouped by PR branch</p></div></div><div id="workstream-list" class="activity-list"><div class="skeleton"></div></div></article>
+          <article class="panel"><div class="panel-head"><div><h3>Automation activation</h3><p>Implemented capability versus operational dependency</p></div><span class="pill amber">PARTIAL</span></div>
+            <div class="capability-list">
+              <div class="capability"><b>GitHub failure dispatcher</b><small>Workflow-run event listener and authenticated HTTPS dispatch are merged.</small></div>
+              <div class="capability"><b>External agent receiver</b><small>Requires a deployed HTTPS receiver and AXIOM_AGENT_WEBHOOK_URL / AXIOM_AGENT_WEBHOOK_TOKEN secrets.</small></div>
+              <div class="capability"><b>Scheduled monitor</b><small>Hourly condition checks are available; they are not immediate webhook notifications.</small></div>
+              <div class="capability"><b>Acceptance test</b><small>Receiver smoke test and a controlled failure-to-repair simulation are still required.</small></div>
+            </div>
+            <p class="section-copy"><a class="text-link" href="https://github.com/shivugitec-source/project-axiom/blob/main/docs/CI_EVENT_DRIVEN_REPAIR.md" target="_blank" rel="noreferrer">Read activation and security requirements ↗</a></p>
+          </article>
+        </div>
       </section>
       <section class="view" id="view-roadmap">
         <div class="section-heading"><div><div class="eyebrow">DELIVERY SEQUENCE</div><h3>Roadmap</h3><p class="section-copy">A transparent view of the next engineering increments. These are targets, not claims of completion.</p></div></div>

@@ -78,7 +78,15 @@ async function refresh(){
   if(pulls.status==="fulfilled"){
     const list=pulls.value||[];$("open-pr-count").textContent=list.length;
     $("pr-list").innerHTML=list.length?list.map(pr=>`<div class="activity-item"><a href="${esc(pr.html_url)}" target="_blank" rel="noreferrer">#${esc(pr.number)} · ${esc(pr.title)} ↗</a><div class="activity-meta"><span>${esc(pr.user?.login||"unknown")}</span><span>Updated ${esc(date(pr.updated_at))}</span></div></div>`).join(""):'<p class="section-copy">No open pull requests.</p>';
-  }else{$("open-pr-count").textContent="—";$("pr-list").textContent="Could not load pull requests.";}
+    const classify = branch => branch.startsWith("engineering/ci-") || branch.includes("ci-event") ? "CI reliability" : branch.includes("sugar") ? "Sugar industry" : branch.includes("control-center") ? "Control Center" : "Platform foundation";
+    const grouped = new Map();
+    for (const pr of list) {
+      const lane = classify(pr.head?.ref || "");
+      if (!grouped.has(lane)) grouped.set(lane, []);
+      grouped.get(lane).push(pr);
+    }
+    $("workstream-list").innerHTML = grouped.size ? [...grouped.entries()].map(([lane,items])=>`<div class="activity-item"><b>${esc(lane)}</b><div class="activity-meta">${items.map(pr=>`<a href="${esc(pr.html_url)}" target="_blank" rel="noreferrer">PR #${esc(pr.number)} · ${esc(pr.title)} ↗</a>`).join(" · ")}</div></div>`).join("") : '<p class="section-copy">No open workstream PRs. Independent branches are not counted as active review work until a PR is opened.</p>';
+  }else{$("open-pr-count").textContent="—";$("pr-list").textContent="Could not load pull requests.";$("workstream-list").textContent="Could not load workstream data.";}
   if(commits.status==="fulfilled"){
     const list=commits.value||[];
     $("commit-list").innerHTML=list.map(commit=>`<div class="activity-item"><a href="${esc(commit.html_url)}" target="_blank" rel="noreferrer">${esc(commit.commit?.message?.split("\n")[0]||"Commit")} ↗</a><div class="activity-meta"><span>${esc(shortSha(commit.sha))}</span><span>${esc(date(commit.commit?.author?.date))}</span></div></div>`).join("");
