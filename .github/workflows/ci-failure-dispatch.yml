@@ -1,0 +1,121 @@
+name: CI Failure Event Dispatch
+
+on:
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: ci-failure-dispatch-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # SECURITY: workflow_run runs with base-repository privileges. Never checkout,
+      # execute, or download artifacts from the potentially untrusted failed run.
+      - name: Create GitHub incident and notify repository watchers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT_NAME: ${{ github.event.workflow_run.event }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          title="CI failure: ${WORKFLOW_NAME} run #${RUN_ID}"
+          body=$(cat <<EOF
+          ## CI failure detected
+
+          GitHub Actions reported a failed workflow. This incident was created automatically by the `workflow_run` event handler.
+
+          | Field | Value |
+          |---|---|
+          | Workflow | ${WORKFLOW_NAME} |
+          | Run | [#${RUN_ID}](${RUN_URL}) |
+          | Attempt | ${RUN_ATTEMPT} |
+          | Conclusion | ${CONCLUSION} |
+          | Head SHA | `${HEAD_SHA}` |
+          | Branch | `${HEAD_BRANCH}` |
+          | Trigger | `${EVENT_NAME}` |
+          | Actor | @${ACTOR} |
+          | Pull request | ${PR_NUMBER:-not associated} |
+
+          ## Required response
+
+          1. Retrieve the failed run's jobs, steps and logs using the GitHub Actions API.
+          2. Confirm the failed run SHA still corresponds to the current branch or PR head.
+          3. Diagnose the root cause from the actual failing log; distinguish code defects from infrastructure/transient failures.
+          4. Create a focused corrective branch and regression test. Do not execute artifacts from the failed run.
+          5. Run CI on the corrected exact SHA and open/update a pull request.
+          6. Merge only after review and all required checks pass; verify post-merge CI on the resulting main SHA.
+          7. Continue to the next engineering increment only after the merge gate is green.
+
+          **This issue is an incident notification, not proof that an automated repair has started or completed.**
+          EOF
+          )
+          issue_url=$(gh api --method POST "repos/${GH_REPO}/issues" -f title="${title}" -f body="${body}" --jq .html_url)
+          echo "Created CI incident: ${issue_url}"
+          echo "incident_url=${issue_url}" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch incident to the engineering agent
+        env:
+          AGENT_WEBHOOK_URL: ${{ secrets.AXIOM_AGENT_WEBHOOK_URL }}
+          AGENT_WEBHOOK_TOKEN: ${{ secrets.AXIOM_AGENT_WEBHOOK_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT_NAME: ${{ github.event.workflow_run.event }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]; then
+            echo "::warning::Agent webhook is not configured. GitHub incident was created, but no external engineering agent was awakened."
+            exit 0
+          fi
+          if [[ -z "${AGENT_WEBHOOK_URL}" || -z "${AGENT_WEBHOOK_TOKEN}" ]]; then
+            echo "::error::Configure both AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN repository secrets."
+            exit 1
+          fi
+          payload=$(jq -n \
+            --arg event "axiom.ci.failure" \
+            --arg repository "${GH_REPO}" \
+            --arg workflow "${WORKFLOW_NAME}" \
+            --arg run_id "${RUN_ID}" \
+            --arg run_attempt "${RUN_ATTEMPT}" \
+            --arg head_sha "${HEAD_SHA}" \
+            --arg head_branch "${HEAD_BRANCH}" \
+            --arg event_name "${EVENT_NAME}" \
+            --arg run_url "${RUN_URL}" \
+            --arg actor "${ACTOR}" \
+            --arg pr_number "${PR_NUMBER:-}" \
+            '{event_type:$event, repository:$repository, workflow:$workflow, run_id:$run_id, run_attempt:$run_attempt, head_sha:$head_sha, head_branch:$head_branch, event_name:$event_name, run_url:$run_url, actor:$actor, pull_request_number:$pr_number}')
+          curl --silent --show-error --fail-with-body \
+            --retry 3 --retry-all-errors --max-time 20 \
+            --request POST "${AGENT_WEBHOOK_URL}" \
+            --header "Authorization: Bearer ${AGENT_WEBHOOK_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data "${payload}"
+          echo "Agent endpoint accepted the CI failure event."
