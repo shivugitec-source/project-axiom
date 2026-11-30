@@ -524,3 +524,11 @@
 - Adds PostgreSQL integration coverage for exact decimal persistence, tenant isolation, RLS and cross-tenant/reference rejection; extends the schema/RLS inventory assertions.
 - Explicitly excludes scale hardware/calibration, delivery ticket lifecycle, acceptance, quality/recovery, pricing, payable quantity, procurement settlement and farmer payment.
 - Pending: compile/integration CI, exact-head PR and merge validation. No delivery API is considered shipped until those checks pass.
+
+
+### Sugar delivery API — OIDC permission integration coverage (in progress)
+- Branch: `test/sugar-delivery-oidc-authorization`, based on main `958433d0af74e35b1592aa435464d3d4ed2f317e`.
+- Extends the existing non-bypass OIDC HTTP integration suite to cover `weighbridge:read/manage` and `cane-delivery:read/manage` permissions.
+- Verifies authorized read access, authorized weighbridge and cane-delivery writes, read-vs-manage denial, missing membership denial and missing tenant-context denial.
+- This validates the permission boundary while controllers remain local-profile-only. Production profile exposure and external identity-provider onboarding remain explicitly deferred.
+- Pending exact-head push/PR Backend CI.
