@@ -96,8 +96,8 @@ class CaneDeliveryPersistenceIntegrationTest {
             Boolean forcedRls = jdbc.queryForObject("""
                     SELECT relrowsecurity AND relforcerowsecurity
                     FROM pg_class
-                    WHERE oid = ('axiom.' || ?)::regclass
-                    """, Boolean.class, table);
+                    WHERE oid = to_regclass(?)
+                    """, Boolean.class, "axiom." + table);
             assertThat(forcedRls).as(table + " must enable and force RLS").isTrue();
             String policyRole = jdbc.queryForObject("""
                     SELECT roles::text
