@@ -55,6 +55,15 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("Configure both AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
         self.assertLess(self.workflow.index(partial_guard), self.workflow.index(curl_request))
 
+    def test_receiver_requires_https_and_curl_cannot_downgrade_or_follow_redirects(self):
+        https_guard = 'if [[ "${AGENT_WEBHOOK_URL}" != https://* ]]'
+        curl_request = "curl --silent --show-error --fail-with-body"
+
+        self.assertIn(https_guard, self.workflow)
+        self.assertLess(self.workflow.index(https_guard), self.workflow.index(curl_request))
+        self.assertIn("--proto '=https' --tlsv1.2", self.workflow)
+        self.assertNotIn("--location", self.workflow)
+
     def test_bearer_token_is_not_included_in_incident_payload(self):
         payload = self.workflow.split("payload=$(jq -n", 1)[1].split("curl --silent", 1)[0]
 
