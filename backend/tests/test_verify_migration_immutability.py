@@ -55,6 +55,13 @@ class MigrationRepository:
 
 
 class MigrationImmutabilityTests(unittest.TestCase):
+    def test_ci_rebases_missing_or_non_ancestor_push_base_onto_main(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "backend-ci.yml").read_text(encoding="utf-8")
+        self.assertIn('git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null', workflow)
+        self.assertIn('git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"', workflow)
+        self.assertIn('git fetch origin +refs/heads/main:refs/remotes/origin/main', workflow)
+        self.assertIn('BASE_SHA="$(git merge-base refs/remotes/origin/main "$HEAD_SHA")"', workflow)
+
     def setUp(self) -> None:
         self.repository = MigrationRepository()
         self.repository.write_migration("V1__initial.sql", "CREATE SCHEMA axiom;\n")
