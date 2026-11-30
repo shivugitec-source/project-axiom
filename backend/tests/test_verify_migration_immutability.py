@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -61,6 +63,66 @@ class MigrationImmutabilityTests(unittest.TestCase):
         self.assertIn('git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"', workflow)
         self.assertIn('git fetch origin +refs/heads/main:refs/remotes/origin/main', workflow)
         self.assertIn('BASE_SHA="$(git merge-base refs/remotes/origin/main "$HEAD_SHA")"', workflow)
+
+    def test_force_pushed_branch_uses_main_merge_base_when_previous_head_is_unavailable(self) -> None:
+        remote_directory = tempfile.TemporaryDirectory()
+        checkout_directory = tempfile.TemporaryDirectory()
+        try:
+            remote = Path(remote_directory.name) / "remote.git"
+            subprocess.run(
+                ["git", "init", "--bare", str(remote)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.repository.git("remote", "add", "origin", str(remote))
+            self.repository.git("push", "--set-upstream", "origin", "main")
+
+            self.repository.git("checkout", "-b", "feature")
+            self.repository.write_migration("V2__old_feature.sql", "SELECT 1;\n")
+            previous_head = self.repository.commit("old feature head")
+            self.repository.git("push", "--set-upstream", "origin", "feature")
+
+            self.repository.git("checkout", "main")
+            (self.repository.path / "README.md").write_text("main advances\n", encoding="utf-8")
+            main_head = self.repository.commit("advance main")
+            self.repository.git("push", "origin", "main")
+
+            self.repository.git("checkout", "-b", "rebased-feature", main_head)
+            (self.repository.path / "feature.txt").write_text("rebased feature\n", encoding="utf-8")
+            head = self.repository.commit("rebased feature head")
+            self.repository.git("push", "--force", "origin", "rebased-feature:feature")
+
+            checkout = Path(checkout_directory.name) / "checkout"
+            subprocess.run(
+                ["git", "clone", "--no-single-branch", str(remote), str(checkout)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            workflow = (ROOT / ".github" / "workflows" / "backend-ci.yml").read_text(encoding="utf-8")
+            step = workflow.split("name: Verify committed Flyway migrations are immutable", 1)[1]
+            step = step.split("      - name:", 1)[0]
+            script = textwrap.dedent(step.split("run: |", 1)[1].split(
+                "python3 backend/verify-migration-immutability.py", 1
+            )[0])
+            script += '\nprintf "%s\n" "$BASE_SHA"\n'
+            environment = dict(os.environ)
+            environment.update(BASE_SHA=previous_head, HEAD_SHA=head)
+            result = subprocess.run(
+                ["bash", "-e", "-o", "pipefail", "-c", script],
+                cwd=checkout,
+                env=environment,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual(main_head, result.stdout.strip())
+        finally:
+            remote_directory.cleanup()
+            checkout_directory.cleanup()
 
     def setUp(self) -> None:
         self.repository = MigrationRepository()
