@@ -43,6 +43,7 @@ class MigrationProcessIsolationTests(unittest.TestCase):
                 "V6__separate_migration_and_runtime_roles.sql",
                 "V7__scope_tenant_rls_policies_to_runtime_role.sql",
                 "V8__create_sugar_cane_delivery_weighment.sql",
+                "V9__make_cane_delivery_weighments_append_only.sql",
             ],
             migration_files,
         )
