@@ -93,6 +93,10 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertNotRegex(self.javascript, r'\b(?:eval|Function)\s*\(')
         self.assertNotIn("document.write", self.javascript)
 
+    def test_dashboard_refresh_timer_is_valid_source(self):
+        self.assertIn("setInterval(refresh, 300000);", self.javascript)
+        self.assertNotIn(r"\\nsetInterval", self.javascript)
+
     def test_stylesheet_has_mobile_layout_rules(self):
         self.assertIn("@media(max-width:720px)", self.css)
 
