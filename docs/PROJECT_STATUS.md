@@ -532,3 +532,8 @@
 - Verifies authorized read access, authorized weighbridge and cane-delivery writes, read-vs-manage denial, missing membership denial and missing tenant-context denial.
 - This validates the permission boundary while controllers remain local-profile-only. Production profile exposure and external identity-provider onboarding remain explicitly deferred.
 - Read/manage permissions, membership and tenant-context denial paths now have PostgreSQL-backed OIDC HTTP coverage. Controllers remain local-profile-only; production profile exposure and identity-provider onboarding are not delivered.
+
+### Sugar Industry — append-only persisted delivery weighments
+- Added an additive Flyway migration that removes UPDATE and DELETE privileges from axiom_app on axiom.cane_delivery_weighment; runtime SELECT and INSERT remain available.
+- Added PostgreSQL integration coverage for the exact runtime privilege boundary and for rejected direct UPDATE/DELETE attempts, confirming the original captured record remains unchanged.
+- This enforces the existing immutable weighment-record scope. No correction, reversal, acceptance, ticket-identity, pricing, quality, recovery, settlement or payment policy is introduced.
