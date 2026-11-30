@@ -236,6 +236,73 @@ class OidcTenantAuthorizationHttpIntegrationTest {
         assertThat(TenantContext.currentTenantId()).isNull();
     }
 
+    @Test
+    void invalidCaneDeliveryMeasurementsAreRejectedAtHttpBoundary() throws Exception {
+        assertThat(permissionAuthorization.isLocalDevelopmentBypass()).isFalse();
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        Tenant tenant = organizationService.createTenant("SUGAR_INVALID_" + suffix, "Sugar Invalid Input Tenant");
+
+        IdentityUser identity = identityService.registerIdentity(ISSUER, SUBJECT);
+        String roleCode = "SUGAR_VALIDATOR_" + suffix;
+        identityService.createRole(tenant.id(), roleCode, "Sugar Validator",
+                "Validate cane delivery request boundaries", Set.of("cane-delivery:read", "cane-delivery:manage"));
+        identityService.createMembership(tenant.id(), identity.id(), Set.of(roleCode));
+
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_INVALID_" + suffix, "Validation Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Validation Supplier", Set.of(PartyRole.SUPPLIER));
+        var weighbridge = weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_INVALID_" + suffix, "Validation Mill Weighbridge");
+
+        String requestTemplate = """
+                {
+                  "millOrganizationId":"%s",
+                  "supplierPartyId":"%s",
+                  "weighbridgeId":"%s",
+                  "vehicleRegistration":"KA-23-AB-1234",
+                  "grossKilograms":%s,
+                  "tareKilograms":%s%s
+                }
+                """;
+        String timestampField = ",\n                  \"weighedAt\":\"2026-11-30T01:00:00Z\"";
+
+        String negativeGross = requestTemplate.formatted(
+                mill.id(), supplier.id(), weighbridge.id(), "-0.001", "0.0", timestampField);
+        mockMvc.perform(post("/api/v1/tenants/{tenantId}/sugar/cane-deliveries", tenant.id())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, tenant.id().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(negativeGross))
+                .andExpect(status().isBadRequest());
+
+        String tareExceedsGross = requestTemplate.formatted(
+                mill.id(), supplier.id(), weighbridge.id(), "1000.0", "1000.001", timestampField);
+        mockMvc.perform(post("/api/v1/tenants/{tenantId}/sugar/cane-deliveries", tenant.id())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, tenant.id().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tareExceedsGross))
+                .andExpect(status().isBadRequest());
+
+        String missingTimestamp = requestTemplate.formatted(
+                mill.id(), supplier.id(), weighbridge.id(), "1000.0", "500.0", "");
+        mockMvc.perform(post("/api/v1/tenants/{tenantId}/sugar/cane-deliveries", tenant.id())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, tenant.id().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(missingTimestamp))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/sugar/cane-deliveries", tenant.id())
+                        .param("millOrganizationId", mill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, tenant.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+        assertThat(TenantContext.currentTenantId()).isNull();
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     public static class TestSecurityConfiguration {
         @Bean("axiomJwtDecoder")
