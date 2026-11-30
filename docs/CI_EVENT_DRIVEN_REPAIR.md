@@ -64,6 +64,19 @@ constant-time comparison, rate-limit requests, deduplicate by
 and enqueue the repair job. It must not trust the payload as proof of a current
 head or merge eligibility.
 
+### Manual receiver smoke test
+
+The dispatcher also supports **Actions → CI Failure Event Dispatch → Run
+workflow**. This sends an authenticated `axiom.ci.failure.test` event using the
+current workflow run metadata. A correctly configured receiver must return a
+successful HTTP response and acknowledge the event. It must classify this
+event as a connectivity/authentication test and **must not enqueue a repair**.
+This verifies secret pairing, HTTPS reachability, bearer authentication and
+receiver acknowledgement without manufacturing a failed Backend CI run.
+
+The smoke test does not prove the AI repair loop. That still requires a
+separate controlled failure simulation and the full acceptance test below.
+
 ## Autonomous repair state machine
 
 - **RECEIVED** — authenticate and persist event; deduplicate retries.
@@ -78,19 +91,20 @@ head or merge eligibility.
 - **POST_MERGE_VERIFY** — require green CI on the exact merge SHA.
 - **NEXT_TASK** — select the next bounded, evidence-backed engineering increment.
 
-A failed validation returns to diagnosis. A pending validation blocks unrelated
-work. Never weaken tests, tenant isolation, permissions or review requirements
-to obtain a green check.
+A failed validation returns to diagnosis. A pending validation blocks only work
+that depends on that branch or shared files. Independent workstreams may continue
+on isolated branches. Never weaken tests, tenant isolation, permissions or
+review requirements to obtain a green check.
 
 ## Activation boundary
 
-This repository change implements the GitHub event listener and authenticated
-outbound dispatch. It does **not** deploy the external engineering-agent
-receiver, provision its runtime, create the two repository secrets, or grant
-that service GitHub write permissions. Until those pieces are configured and
-the receiver acknowledges a test event, automatic agent wake-up and code repair
-are not active. Do not describe the feature as end-to-end operational before
-that acceptance test passes.
+This repository change implements the GitHub event listener, authenticated
+outbound dispatch and a manual receiver smoke-test trigger. It does **not**
+deploy the external engineering-agent receiver, provision its runtime, create
+the two repository secrets, or grant that service GitHub write permissions.
+Until those pieces are configured and the receiver acknowledges a test event,
+automatic agent wake-up and code repair are not active. Do not describe the
+feature as end-to-end operational before the full acceptance test passes.
 
 No cloud service, paid plan, secret, GitHub App permission or production
 deployment is created by this repository change.
