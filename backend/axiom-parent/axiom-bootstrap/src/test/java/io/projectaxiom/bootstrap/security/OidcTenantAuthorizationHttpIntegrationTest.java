@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import java.time.Instant;
 import java.util.List;
@@ -15,7 +16,6 @@ import io.projectaxiom.party.Party;
 import io.projectaxiom.party.PartyRole;
 import io.projectaxiom.party.PartyService;
 import io.projectaxiom.party.PartyType;
-import io.projectaxiom.sugar.CaneDeliveryWeighmentService;
 import io.projectaxiom.sugar.WeighbridgeService;
 
 import io.projectaxiom.common.TenantContext;
@@ -71,9 +71,6 @@ class OidcTenantAuthorizationHttpIntegrationTest {
 
     @Autowired
     private WeighbridgeService weighbridgeService;
-
-    @Autowired
-    private CaneDeliveryWeighmentService deliveryService;
 
     @Autowired
     private TenantPermissionAuthorization permissionAuthorization;
@@ -169,7 +166,8 @@ class OidcTenantAuthorizationHttpIntegrationTest {
                         .param("organizationId", readMill.id().toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
                         .header(TenantContextFilter.TENANT_HEADER, readTenant.id().toString()))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(readWeighbridge.id().toString()));
         mockMvc.perform(get("/api/v1/tenants/{tenantId}/sugar/cane-deliveries", readTenant.id())
                         .param("millOrganizationId", readMill.id().toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
