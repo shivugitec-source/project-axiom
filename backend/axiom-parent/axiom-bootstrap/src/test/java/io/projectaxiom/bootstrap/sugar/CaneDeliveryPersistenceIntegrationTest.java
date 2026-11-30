@@ -1,0 +1,110 @@
+package io.projectaxiom.bootstrap.sugar;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+
+import io.projectaxiom.organization.Organization;
+import io.projectaxiom.organization.OrganizationService;
+import io.projectaxiom.organization.Tenant;
+import io.projectaxiom.party.Party;
+import io.projectaxiom.party.PartyRole;
+import io.projectaxiom.party.PartyService;
+import io.projectaxiom.party.PartyType;
+import io.projectaxiom.sugar.CaneDeliveryWeighment;
+import io.projectaxiom.sugar.CaneDeliveryWeighmentService;
+import io.projectaxiom.sugar.Weighbridge;
+import io.projectaxiom.sugar.WeighbridgeService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("local")
+class CaneDeliveryPersistenceIntegrationTest {
+    @Autowired
+    private OrganizationService organizationService;
+
+    @Autowired
+    private PartyService partyService;
+
+    @Autowired
+    private WeighbridgeService weighbridgeService;
+
+    @Autowired
+    private CaneDeliveryWeighmentService deliveryService;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void deliveryIsPersistedWithExactWeightsAndTenantConsistentReferences() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenantA = organizationService.createTenant("CANE_A_" + suffix, "Cane Tenant A");
+        Tenant tenantB = organizationService.createTenant("CANE_B_" + suffix, "Cane Tenant B");
+        Organization millA = organizationService.createOrganization(
+                tenantA.id(), null, "MILL_" + suffix, "Mill A", "LEGAL_ENTITY");
+        Organization millB = organizationService.createOrganization(
+                tenantB.id(), null, "MILL_" + suffix, "Mill B", "LEGAL_ENTITY");
+        Party supplierA = partyService.createParty(
+                tenantA.id(), PartyType.ORGANIZATION, "Supplier A", Set.of(PartyRole.SUPPLIER));
+        Party customerA = partyService.createParty(
+                tenantA.id(), PartyType.ORGANIZATION, "Customer A", Set.of(PartyRole.CUSTOMER));
+        Party supplierB = partyService.createParty(
+                tenantB.id(), PartyType.ORGANIZATION, "Supplier B", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridgeA = weighbridgeService.create(
+                tenantA.id(), millA.id(), "WB_" + suffix, "Mill A weighbridge");
+
+        Instant weighedAt = Instant.parse("2026-11-30T01:00:00Z");
+        CaneDeliveryWeighment delivery = deliveryService.register(
+                tenantA.id(), millA.id(), supplierA.id(), weighbridgeA.id(), "KA-23-AB-1234",
+                new BigDecimal("12500.125"), new BigDecimal("3500.125"), weighedAt);
+
+        assertThat(delivery.weighment().netKilograms()).isEqualByComparingTo("9000.000");
+        assertThat(delivery.weighedAt()).isEqualTo(weighedAt);
+        assertThat(delivery.vehicleRegistration()).isEqualTo("KA-23-AB-1234");
+        assertThat(deliveryService.listForMill(tenantA.id(), millA.id()))
+                .extracting(CaneDeliveryWeighment::id).containsExactly(delivery.id());
+        assertThat(deliveryService.listForMill(tenantB.id(), millB.id())).isEmpty();
+
+        assertThatThrownBy(() -> deliveryService.register(
+                tenantA.id(), millA.id(), customerA.id(), weighbridgeA.id(), "KA-23-AB-1234",
+                new BigDecimal("1000"), new BigDecimal("100"), weighedAt))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("supplier party");
+        assertThatThrownBy(() -> deliveryService.register(
+                tenantA.id(), millA.id(), supplierB.id(), weighbridgeA.id(), "KA-23-AB-1234",
+                new BigDecimal("1000"), new BigDecimal("100"), weighedAt))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("supplier party");
+        assertThatThrownBy(() -> deliveryService.register(
+                tenantB.id(), millB.id(), supplierB.id(), weighbridgeA.id(), "KA-23-AB-1234",
+                new BigDecimal("1000"), new BigDecimal("100"), weighedAt))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("weighbridge");
+    }
+
+    @Test
+    void tenantOwnedSugarTablesForceRowLevelSecurity() {
+        for (String table : Set.of("weighbridge", "cane_delivery_weighment")) {
+            Boolean forcedRls = jdbc.queryForObject("""
+                    SELECT relrowsecurity AND relforcerowsecurity
+                    FROM pg_class
+                    WHERE oid = ('axiom.' || ?)::regclass
+                    """, Boolean.class, table);
+            assertThat(forcedRls).as(table + " must enable and force RLS").isTrue();
+            String policyRole = jdbc.queryForObject("""
+                    SELECT roles::text
+                    FROM pg_policies
+                    WHERE schemaname = 'axiom' AND tablename = ?
+                    """, String.class, table);
+            assertThat(policyRole).contains("axiom_app");
+        }
+    }
+}
