@@ -19,7 +19,7 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("workflow_run:", self.workflow)
         self.assertIn('workflows: ["Backend CI"]', self.workflow)
         self.assertIn("types: [completed]", self.workflow)
-        self.assertIn("if: github.event.workflow_run.conclusion == 'failure'", self.workflow)
+        self.assertIn("if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'", self.workflow)
 
     def test_privileged_workflow_does_not_execute_untrusted_run_content(self):
         self.assertNotIn("actions/checkout", self.workflow)
@@ -31,7 +31,8 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertEqual(["contents: read"], [line.strip() for line in permissions.splitlines() if line.strip()])
 
     def test_dispatch_payload_contains_identity_and_exact_run_coordinates(self):
-        self.assertIn('--arg event "axiom.ci.failure"', self.workflow)
+        for event_type in ('--arg event "${event_type}"', 'event_type:$event'):
+            self.assertIn(event_type, self.workflow)
         for field in (
             "repository", "workflow", "run_id", "run_attempt", "head_sha",
             "head_branch", "event_name", "run_url", "actor",
@@ -45,6 +46,12 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("AXIOM_AGENT_WEBHOOK_URL", self.workflow)
         self.assertIn("AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
         self.assertIn("not active", self.documentation)
+
+    def test_manual_smoke_test_uses_non_repair_event_type(self):
+        self.assertIn("workflow_dispatch:", self.workflow)
+        self.assertIn('event_type="axiom.ci.failure.test"', self.workflow)
+        self.assertIn("must not enqueue a repair", self.workflow)
+        self.assertIn("axiom.ci.failure.test", self.documentation)
 
     def test_repair_contract_requires_exact_sha_validation_and_post_merge_ci(self):
         self.assertIn("POST_MERGE_VERIFY", self.documentation)
