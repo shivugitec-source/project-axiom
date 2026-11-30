@@ -16,8 +16,9 @@ const features = [
  ["Identity and access security","Implemented","OIDC JWT conversion, tenant context and permission authorization code plus tests.","backend/axiom-parent/axiom-bootstrap/src/main/java/io/projectaxiom/bootstrap/security"],
  ["Database isolation and migration controls","Implemented","Dedicated migrator and migration/role validation are part of the backend foundation.","backend"],
  ["Sugarcane weighment calculation","Implemented","Exact-precision gross, tare and net weighment value object with boundary tests.","backend/axiom-parent/axiom-business"],
- ["Supplier-linked cane delivery record","Partial","Immutable record links tenant, mill, supplier, weighbridge, vehicle, exact weighment and capture time. Persistence, authorization and APIs remain next.","backend/axiom-parent/axiom-business/src/main/java/io/projectaxiom/sugar"],
- ["Sugar business workflows","Planned","Next workflows require explicit business requirements; no procurement, pricing, quality, recovery, weighbridge or settlement rules are assumed.","Roadmap"],
+ ["Tenant-scoped weighbridge master","Partial","Weighbridge records are persisted with same-tenant mill ownership and forced RLS. Hardware integration and calibration are not delivered.","backend/axiom-parent/axiom-business/src/main/java/io/projectaxiom/sugar"],
+ ["Supplier-linked cane delivery record","Partial","Delivery weighments persist with same-tenant supplier and same-mill weighbridge constraints. Local-profile APIs and OIDC permission checks are tested; production profile exposure remains deferred.","backend/axiom-parent/axiom-business/src/main/java/io/projectaxiom/sugar"],
+ ["Sugar mill operating lifecycle","Planned","Ticket numbering, duplicate prevention, delivery status, acceptance, quality, recovery and settlement require validated mill rules.","Roadmap"],
  ["Operations UI and mobile app","Planned","No production operator frontend or Android client is currently delivered.","Roadmap"],
  ["Production deployment and tenant onboarding","Planned","Production identity-provider setup, tenant provisioning and production runtime deployment remain future work.","Roadmap"]
 ];
@@ -27,7 +28,7 @@ const capabilities = [
  ["Identity & access","OIDC/JWT and tenant permission checks"],
  ["Database safeguards","Tenant isolation and restricted migration/runtime roles"],
  ["Schema evolution","Dedicated Flyway migration artifact"],
- ["Sugar domain starter","Exact-precision weighment and supplier-linked cane delivery record"]
+ ["Sugar domain starter","Exact-precision weighment, tenant-scoped weighbridge and persisted cane delivery record"]
 ];
 const modules = [
  ["COMMON","axiom-common","Shared primitives and cross-cutting types."],
@@ -39,10 +40,10 @@ const modules = [
 ];
 const roadmap = [
  ["01 · COMPLETE","Platform foundation","Modular backend, tenant/RLS and OIDC foundations, migration controls and repeatable Backend CI checks."],
- ["02 · COMPLETE","Cane delivery domain record","Exact-precision weighment and immutable supplier-linked cane delivery record merged to main in PR #72."],
- ["03 · NEXT","Tenant-safe persistence and APIs","Design schema, enforce tenant-consistent foreign references and authorization, then expose delivery registration and retrieval endpoints."],
- ["04 · AFTER","Mill operations lifecycle","Add approved supplier, weighbridge, vehicle, gross/tare capture and delivery-state rules with audit history."],
- ["05 · LATER","Operator experience and production readiness","Build operator UI after API/domain stabilization; then validate identity provider, secrets, observability, backups and deployment."]
+ ["02 · COMPLETE","Cane delivery persistence","Weighbridge master, exact-precision persisted weighments, same-tenant/same-mill references and forced RLS; PR #75 merged."],
+ ["03 · COMPLETE","OIDC permission validation","Read/manage permissions and tenant-context denial paths covered by PostgreSQL-backed HTTP integration tests; PR #76 merged. Controllers remain local-profile-only."],
+ ["04 · NEXT","Mill delivery lifecycle requirements","Define ticket identity, duplicate handling, delivery states, audit events and acceptance boundaries with mill operators before adding business rules."],
+ ["05 · LATER","Production APIs and operator experience","Enable production profile only after tenant administration, identity-provider onboarding, authorization and operator UI are validated."]
 ];
 function renderStatic(){
   $("capability-list").innerHTML = capabilities.map(([name,detail])=>`<div class="capability"><b>${esc(name)}</b><small>${esc(detail)}</small></div>`).join("");

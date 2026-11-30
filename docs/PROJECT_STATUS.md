@@ -500,35 +500,35 @@
 - No ADR was added: the dashboard does not change backend architecture, authorization, database roles, schema, migrations, RLS, production credentials or deployment behavior.
 
 
-### Sugar Industry — cane delivery weighment record (in progress)
-- Branch: `feature/sugar-cane-delivery-weighment-record-20261128`, based on main `fe7c315e1ca63582581883dcddad34747b3c6794`.
+### Sugar Industry — cane delivery weighment domain record (merged)
+- PR [#72](https://github.com/shivugitec-source/project-axiom/pull/72) merged as `009151bcc90b2a94819501bb9d06aafe8c383d2c`; exact-head push CI #498 and PR CI #499 passed.
 - Added immutable `CaneDeliveryWeighment` domain record associating tenant, mill organization, supplier party, weighbridge, vehicle registration, exact `Weighment` and capture timestamp.
 - Added focused tests for complete records, required identity/context, vehicle registration and preservation of the weighment/time values.
-- This is a domain-only increment: no database schema, migration, API, scale integration, acceptance decision, quality policy, payable quantity or settlement behavior is introduced.
-- Next steps after CI: review exact-head test results, merge only after validation, then design tenant-isolated persistence and API around approved operational rules.
+- This was a domain-only increment: no database schema, migration, API, scale integration, acceptance decision, quality policy, payable quantity or settlement behavior was included. Persistence and local-profile API work was delivered separately in PR #75.
 
 
 ### Control Center dashboard refresh and browser validation
 - PR [#73](https://github.com/shivugitec-source/project-axiom/pull/73) was merged to main as `7a7672f8cb6e0bd6ec55299bc3e9404d1af6d195`. Backend CI #503 passed all 31 job steps on the exact PR head.
 - The PR updated feature status for the supplier-linked cane delivery record and the roadmap. The Render static site is live at https://axiom-control-center.onrender.com.
 - Post-merge source review found that the auto-refresh statement had been appended with literal escaped newline sequences. Backend CI did not parse browser JavaScript, so its green result did not detect this client-side defect.
-- Corrective branch `fix/control-center-js-validation` replaces the malformed suffix with valid JavaScript, adds a `node --check control-center/app.js` CI step and a Python regression assertion for the refresh statement. This corrective change is pending its own exact-head CI validation; do not describe the deployed dashboard refresh as corrected until Render has redeployed the corrected main commit.
+- Corrective PR [#74](https://github.com/shivugitec-source/project-axiom/pull/74) merged as `504d5617b872c50e3d86f472106421c58d7deeba`. Exact-head push CI #509 and PR CI #510 passed, including `node --check control-center/app.js`; post-merge main CI #511 passed. The source is corrected in main.
+- Render service `axiom-control-center` remains configured for auto-deploy from main, but its deployment history still reports only the initial deployment from `009151bcc90b2a94819501bb9d06aafe8c383d2c`. Do not claim the corrected dashboard source has been redeployed until a deployment for the newer main revision is confirmed.
 
 
-### Sugar Industry — tenant-scoped weighbridge and cane delivery persistence/API (in progress)
-- Branch: `feature/sugar-delivery-persistence-api`, based on main `504d5617b872c50e3d86f472106421c58d7deeba`.
+### Sugar Industry — tenant-scoped weighbridge and cane delivery persistence/API (merged)
+- PR [#75](https://github.com/shivugitec-source/project-axiom/pull/75) merged as `958433d0af74e35b1592aa435464d3d4ed2f317e`; exact PR head `4b61fb43f7a214dc467a3fba2bb575a471950df6`. Exact-head push CI #530 and PR CI #531 passed; post-merge main CI #532 passed.
 - Adds Flyway V8 with tenant-owned `weighbridge` and `cane_delivery_weighment` tables, composite same-tenant/same-mill foreign keys, exact unconstrained PostgreSQL NUMERIC weight columns, nonnegative/tare boundary checks and runtime-role-only RLS policies.
 - Adds explicit `axiom_app` DML grants and tenant permission catalogue entries for weighbridge and cane-delivery read/manage operations.
 - Adds JDBC services that establish transaction-local tenant context and validate active mill, supplier party with SUPPLIER role, and active weighbridge assigned to the selected mill before recording a weighment.
 - Adds local-profile-only REST endpoints for weighbridge master data and cane delivery registration/listing. Production API exposure remains deferred; existing organization and party controllers are also local-profile-only.
 - Adds PostgreSQL integration coverage for exact decimal persistence, tenant isolation, RLS and cross-tenant/reference rejection; extends the schema/RLS inventory assertions.
 - Explicitly excludes scale hardware/calibration, delivery ticket lifecycle, acceptance, quality/recovery, pricing, payable quantity, procurement settlement and farmer payment.
-- Pending: compile/integration CI, exact-head PR and merge validation. No delivery API is considered shipped until those checks pass.
+- The persisted delivery API is delivered for the local profile only. OIDC permission behavior was validated separately in PR #76. Production profile exposure remains deferred.
 
 
-### Sugar delivery API — OIDC permission integration coverage (in progress)
-- Branch: `test/sugar-delivery-oidc-authorization`, based on main `958433d0af74e35b1592aa435464d3d4ed2f317e`.
+### Sugar delivery API — OIDC permission integration coverage (merged)
+- PR [#76](https://github.com/shivugitec-source/project-axiom/pull/76) merged as `8eb5b400db84b9260ce3753a072831b1dbe83c39`; exact PR head `355dccf86a1b034037352852964ae79e44178fdf`. PR CI #533 passed all 33 job steps.
 - Extends the existing non-bypass OIDC HTTP integration suite to cover `weighbridge:read/manage` and `cane-delivery:read/manage` permissions.
 - Verifies authorized read access, authorized weighbridge and cane-delivery writes, read-vs-manage denial, missing membership denial and missing tenant-context denial.
 - This validates the permission boundary while controllers remain local-profile-only. Production profile exposure and external identity-provider onboarding remain explicitly deferred.
-- Pending exact-head push/PR Backend CI.
+- Read/manage permissions, membership and tenant-context denial paths now have PostgreSQL-backed OIDC HTTP coverage. Controllers remain local-profile-only; production profile exposure and identity-provider onboarding are not delivered.
