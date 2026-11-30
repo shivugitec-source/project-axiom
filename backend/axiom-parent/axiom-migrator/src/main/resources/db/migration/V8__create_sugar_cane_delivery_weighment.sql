@@ -78,3 +78,10 @@ CREATE POLICY cane_delivery_weighment_tenant_isolation ON axiom.cane_delivery_we
     TO axiom_app
     USING (tenant_id = NULLIF(current_setting('axiom.tenant_id', true), '')::UUID)
     WITH CHECK (tenant_id = NULLIF(current_setting('axiom.tenant_id', true), '')::UUID);
+
+
+-- The runtime role receives only the DML required by these new application tables.
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+    axiom.weighbridge,
+    axiom.cane_delivery_weighment
+TO axiom_app;
