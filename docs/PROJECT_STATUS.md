@@ -506,3 +506,10 @@
 - Added focused tests for complete records, required identity/context, vehicle registration and preservation of the weighment/time values.
 - This is a domain-only increment: no database schema, migration, API, scale integration, acceptance decision, quality policy, payable quantity or settlement behavior is introduced.
 - Next steps after CI: review exact-head test results, merge only after validation, then design tenant-isolated persistence and API around approved operational rules.
+
+
+### Control Center dashboard refresh and browser validation
+- PR [#73](https://github.com/shivugitec-source/project-axiom/pull/73) was merged to main as `7a7672f8cb6e0bd6ec55299bc3e9404d1af6d195`. Backend CI #503 passed all 31 job steps on the exact PR head.
+- The PR updated feature status for the supplier-linked cane delivery record and the roadmap. The Render static site is live at https://axiom-control-center.onrender.com.
+- Post-merge source review found that the auto-refresh statement had been appended with literal escaped newline sequences. Backend CI did not parse browser JavaScript, so its green result did not detect this client-side defect.
+- Corrective branch `fix/control-center-js-validation` replaces the malformed suffix with valid JavaScript, adds a `node --check control-center/app.js` CI step and a Python regression assertion for the refresh statement. This corrective change is pending its own exact-head CI validation; do not describe the deployed dashboard refresh as corrected until Render has redeployed the corrected main commit.
