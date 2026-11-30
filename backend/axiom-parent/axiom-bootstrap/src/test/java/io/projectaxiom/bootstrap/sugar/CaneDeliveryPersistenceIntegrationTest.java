@@ -5,6 +5,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import io.projectaxiom.organization.Organization;
 import io.projectaxiom.organization.OrganizationService;
@@ -306,6 +311,61 @@ class CaneDeliveryPersistenceIntegrationTest {
                 new BigDecimal("100"), new BigDecimal("10"), Instant.parse("2026-12-01T01:00:00Z")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Vehicle registration");
+    }
+
+
+    @Test
+    void concurrentDuplicateWeighbridgeCreationAllowsOnlyOneInsert() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_RACE_WB_" + suffix, "Concurrent Weighbridge Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_RACE_WB_" + suffix, "Concurrent Weighbridge Mill", "LEGAL_ENTITY");
+        String code = "WB_RACE_" + suffix;
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> first = executor.submit(() -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start concurrent weighbridge creation");
+                }
+                try {
+                    weighbridgeService.create(tenant.id(), mill.id(), code, "Concurrent weighbridge one");
+                    return true;
+                } catch (IllegalArgumentException duplicate) {
+                    if (!duplicate.getMessage().contains("Weighbridge code already exists in this tenant")) {
+                        throw duplicate;
+                    }
+                    return false;
+                }
+            });
+            Future<Boolean> second = executor.submit(() -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start concurrent weighbridge creation");
+                }
+                try {
+                    weighbridgeService.create(tenant.id(), mill.id(), code, "Concurrent weighbridge two");
+                    return true;
+                } catch (IllegalArgumentException duplicate) {
+                    if (!duplicate.getMessage().contains("Weighbridge code already exists in this tenant")) {
+                        throw duplicate;
+                    }
+                    return false;
+                }
+            });
+
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+            assertThat(weighbridgeService.list(tenant.id(), mill.id())).hasSize(1);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
     }
 
 }
