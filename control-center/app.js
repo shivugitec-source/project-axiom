@@ -61,10 +61,11 @@ async function refresh(){
   const results = await Promise.allSettled([
     github("commits?per_page=5"),
     github("actions/runs?per_page=8"),
+    github("actions/workflows/backend-ci.yml/runs?per_page=1"),
     github("pulls?state=open&per_page=10"),
     github("")
   ]);
-  const [commits,runs,pulls,repo] = results;
+  const [commits,runs,backendRuns,pulls,repo] = results;
   if(repo.status==="fulfilled"){
     const branch=repo.value.default_branch||"main";
     const latestMainCommit=commits.status==="fulfilled"?commits.value[0]:null;
@@ -73,9 +74,9 @@ async function refresh(){
     $("main-updated").textContent=`Default branch: ${branch} · ${mainCommitDate?date(mainCommitDate):"commit date unavailable"}`;
   } else {$("main-sha").textContent="Unavailable";$("main-updated").textContent=repo.reason.message;}
   if(runs.status==="fulfilled"){
-    const list=runs.value.workflow_runs||[],latest=latestBackendRun(list);
-    $("ci-status").textContent=latest?runLabel(latest):"No Backend CI runs";
-    $("ci-detail").innerHTML=latest?`<span class="status-dot ${statusClass(latest)}"></span>${esc(latest.name)} · #${esc(latest.run_number)} · ${esc(latest.head_branch)} · ${esc(shortSha(latest.head_sha))} · ${esc(date(latest.updated_at))}`:"No Backend CI runs found";
+    const list=runs.value.workflow_runs||[],backendList=backendRuns.status==="fulfilled"?(backendRuns.value.workflow_runs||[]):[],latest=latestBackendRun(backendList);
+    $("ci-status").textContent=backendRuns.status==="fulfilled"?(latest?runLabel(latest):"No Backend CI runs"):"Unavailable";
+    $("ci-detail").innerHTML=backendRuns.status==="fulfilled"?(latest?`<span class="status-dot ${statusClass(latest)}"></span>${esc(latest.name)} · #${esc(latest.run_number)} · ${esc(latest.head_branch)} · ${esc(shortSha(latest.head_sha))} · ${esc(date(latest.updated_at))}`:"No Backend CI runs found"):esc(backendRuns.reason.message);
     $("workflow-list").innerHTML=list.length?list.map(run=>`<div class="activity-item"><a href="${esc(run.html_url)}" target="_blank" rel="noreferrer">${esc(run.name)} · #${esc(run.run_number)} ↗</a><div class="activity-meta"><span><i class="status-dot ${statusClass(run)}"></i>${esc(runLabel(run))}</span><span>${esc(run.head_branch)}</span><span>${esc(shortSha(run.head_sha))}</span><span>${esc(date(run.updated_at))}</span></div></div>`).join(""):'<p class="section-copy">No workflow runs available.</p>';
   }else{$("ci-status").textContent="Unavailable";$("ci-detail").textContent=runs.reason.message;$("workflow-list").textContent="Could not load workflow data.";}
   if(pulls.status==="fulfilled"){
