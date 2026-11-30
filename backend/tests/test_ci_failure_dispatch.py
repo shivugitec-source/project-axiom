@@ -15,7 +15,7 @@ class CiFailureDispatchTests(unittest.TestCase):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
         cls.documentation = DOC.read_text(encoding="utf-8")
 
-    def test_dispatch_is_triggered_by_backend_ci_completion(self):
+    def test_dispatch_is_triggered_only_for_failed_backend_ci_completion(self):
         self.assertIn("workflow_run:", self.workflow)
         self.assertIn('workflows: ["Backend CI"]', self.workflow)
         self.assertIn("types: [completed]", self.workflow)
@@ -24,20 +24,14 @@ class CiFailureDispatchTests(unittest.TestCase):
     def test_privileged_workflow_does_not_execute_untrusted_run_content(self):
         self.assertNotIn("actions/checkout", self.workflow)
         self.assertNotIn("download-artifact", self.workflow)
-        self.assertNotIn("workflow_run.head_sha", self.workflow.split("run: |", 1)[-1].split(
-            "      - name: Dispatch incident", 1
-        )[0])
+        self.assertNotIn("workflow_run.head_sha", self.workflow.split("run: |", 1)[-1])
 
-    def test_permissions_are_least_privilege_for_incident_creation(self):
+    def test_github_token_permissions_remain_read_only(self):
         permissions = self.workflow.split("permissions:", 1)[1].split("concurrency:", 1)[0]
-        self.assertIn("actions: read", permissions)
-        self.assertIn("contents: read", permissions)
-        self.assertIn("issues: write", permissions)
-        self.assertNotIn("contents: write", permissions)
-        self.assertNotIn("pull-requests: write", permissions)
+        self.assertEqual("  contents: read\n\n", permissions)
 
     def test_dispatch_payload_contains_identity_and_exact_run_coordinates(self):
-        self.assertIn("--arg event ", self.workflow)
+        self.assertIn('--arg event "axiom.ci.failure"', self.workflow)
         for field in (
             "repository", "workflow", "run_id", "run_attempt", "head_sha",
             "head_branch", "event_name", "run_url", "actor",
@@ -46,16 +40,16 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("Authorization: Bearer", self.workflow)
         self.assertIn("application/json", self.workflow)
 
-    def test_unconfigured_agent_is_never_reported_as_awakened(self):
-        self.assertIn("no external engineering agent was awakened", self.workflow)
-        self.assertIn("AXIOM_AGENT_WEBHOOK_URL", self.documentation)
-        self.assertIn("AXIOM_AGENT_WEBHOOK_TOKEN", self.documentation)
+    def test_missing_agent_configuration_fails_visibly(self):
+        self.assertIn("No engineering agent was awakened", self.workflow)
+        self.assertIn("AXIOM_AGENT_WEBHOOK_URL", self.workflow)
+        self.assertIn("AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
         self.assertIn("not active", self.documentation)
 
-    def test_issue_is_an_incident_notice_not_a_false_repair_claim(self):
-        self.assertIn("This issue is an incident notification, not proof", self.workflow)
+    def test_repair_contract_requires_exact_sha_validation_and_post_merge_ci(self):
         self.assertIn("POST_MERGE_VERIFY", self.documentation)
         self.assertIn("NEXT_TASK", self.documentation)
+        self.assertIn("exact SHA", self.documentation)
 
 
 if __name__ == "__main__":
