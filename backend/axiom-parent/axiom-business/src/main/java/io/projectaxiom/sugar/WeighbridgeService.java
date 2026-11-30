@@ -31,20 +31,17 @@ public class WeighbridgeService {
                 """, tenantId, organizationId)) {
             throw new IllegalArgumentException("An active organization in this tenant is required");
         }
-        if (exists("""
-                SELECT EXISTS (
-                    SELECT 1 FROM axiom.weighbridge
-                    WHERE tenant_id = ? AND code = ?
-                )
-                """, tenantId, normalizedCode)) {
-            throw new IllegalArgumentException("Weighbridge code already exists in this tenant");
-        }
-        return jdbc.queryForObject("""
+        List<Weighbridge> created = jdbc.query("""
                 INSERT INTO axiom.weighbridge
                     (id, tenant_id, organization_id, code, name)
                 VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT ON CONSTRAINT uq_weighbridge_tenant_code DO NOTHING
                 RETURNING id, tenant_id, organization_id, code, name, status, created_at
                 """, this::map, UUID.randomUUID(), tenantId, organizationId, normalizedCode, normalizedName);
+        if (created.isEmpty()) {
+            throw new IllegalArgumentException("Weighbridge code already exists in this tenant");
+        }
+        return created.get(0);
     }
 
     @Transactional(readOnly = true)
@@ -68,10 +65,6 @@ public class WeighbridgeService {
 
     private boolean exists(String sql, UUID tenantId, UUID id) {
         return Boolean.TRUE.equals(jdbc.queryForObject(sql, Boolean.class, tenantId, id));
-    }
-
-    private boolean exists(String sql, UUID tenantId, String code) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(sql, Boolean.class, tenantId, code));
     }
 
     private String requiredText(String value, String field, int maxLength) {

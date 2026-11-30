@@ -97,6 +97,26 @@ class CaneDeliveryPersistenceIntegrationTest {
     }
 
     @Test
+    void rejectsDuplicateWeighbridgeCodeAtDatabaseConflictBoundary() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_DUP_WB_" + suffix, "Duplicate Weighbridge Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_DUP_WB_" + suffix, "Duplicate Weighbridge Mill", "LEGAL_ENTITY");
+
+        Weighbridge created = weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_DUP_" + suffix, "Original weighbridge");
+        assertThat(created.code()).isEqualTo("WB_DUP_" + suffix);
+
+        assertThatThrownBy(() -> weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_DUP_" + suffix, "Duplicate weighbridge"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Weighbridge code already exists in this tenant");
+
+        assertThat(weighbridgeService.list(tenant.id(), mill.id()))
+                .extracting(Weighbridge::id).containsExactly(created.id());
+    }
+
+    @Test
     void rejectsWeighbridgeAssignedToDifferentMillWithinSameTenant() {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         Tenant tenant = organizationService.createTenant("CANE_MILL_" + suffix, "Cane Mill Tenant");
