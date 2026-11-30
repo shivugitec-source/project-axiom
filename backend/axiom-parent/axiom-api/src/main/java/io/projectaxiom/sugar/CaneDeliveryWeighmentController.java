@@ -9,7 +9,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -57,7 +56,7 @@ public class CaneDeliveryWeighmentController {
             @NotNull UUID millOrganizationId,
             @NotNull UUID supplierPartyId,
             @NotNull UUID weighbridgeId,
-            @NotBlank @Size(max = 32) String vehicleRegistration,
+            @NotBlank String vehicleRegistration,
             @NotNull @DecimalMin("0.0") BigDecimal grossKilograms,
             @NotNull @DecimalMin("0.0") BigDecimal tareKilograms,
             @NotNull Instant weighedAt) {

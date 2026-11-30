@@ -78,4 +78,25 @@ class WeighbridgeTest {
                 valid.id(), valid.tenantId(), valid.organizationId(), valid.code(),
                 valid.name(), "PENDING", valid.createdAt()));
     }
+    @Test
+    void countsSupplementaryUnicodeLettersAsSingleDatabaseCharacters() {
+        Weighbridge valid = validWeighbridge();
+        String supplementaryLetter = new String(Character.toChars(0x10400));
+        String maximumCode = supplementaryLetter.repeat(64);
+        String maximumName = supplementaryLetter.repeat(160);
+
+        Weighbridge accepted = new Weighbridge(
+                valid.id(), valid.tenantId(), valid.organizationId(),
+                maximumCode, maximumName, valid.status(), valid.createdAt());
+        assertEquals(64, accepted.code().codePointCount(0, accepted.code().length()));
+        assertEquals(160, accepted.name().codePointCount(0, accepted.name().length()));
+
+        assertThrows(IllegalArgumentException.class, () -> new Weighbridge(
+                valid.id(), valid.tenantId(), valid.organizationId(),
+                supplementaryLetter.repeat(65), valid.name(), valid.status(), valid.createdAt()));
+        assertThrows(IllegalArgumentException.class, () -> new Weighbridge(
+                valid.id(), valid.tenantId(), valid.organizationId(),
+                valid.code(), supplementaryLetter.repeat(161), valid.status(), valid.createdAt()));
+    }
+
 }

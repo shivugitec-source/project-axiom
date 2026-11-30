@@ -104,10 +104,12 @@ public class CaneDeliveryWeighmentService {
     }
 
     private String requiredVehicleRegistration(String value) {
-        if (value == null || value.isBlank() || value.trim().length() > 32) {
+        String normalized = value == null ? null : value.trim();
+        if (normalized == null || normalized.isBlank()
+                || normalized.codePointCount(0, normalized.length()) > 32) {
             throw new IllegalArgumentException("Vehicle registration must contain 1 to 32 characters");
         }
-        return value.trim();
+        return normalized;
     }
 
     private boolean exists(String sql, UUID tenantId, UUID entityId) {

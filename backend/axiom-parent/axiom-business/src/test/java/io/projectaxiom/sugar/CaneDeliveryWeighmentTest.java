@@ -87,4 +87,20 @@ class CaneDeliveryWeighmentTest {
         assertEquals(0, new BigDecimal("6520.25").compareTo(record.weighment().tareKilograms()));
         assertEquals(Instant.parse("2026-11-28T10:15:30Z"), record.weighedAt());
     }
+    @Test
+    void countsSupplementaryUnicodeLettersAsSingleDatabaseCharacters() {
+        CaneDeliveryWeighment valid = validRecord();
+        String supplementaryLetter = new String(Character.toChars(0x10400));
+        String maximumRegistration = supplementaryLetter.repeat(32);
+
+        CaneDeliveryWeighment accepted = new CaneDeliveryWeighment(
+                valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
+                valid.weighbridgeId(), maximumRegistration, valid.weighment(), valid.weighedAt());
+        assertEquals(32, accepted.vehicleRegistration().codePointCount(0, accepted.vehicleRegistration().length()));
+
+        assertThrows(IllegalArgumentException.class, () -> new CaneDeliveryWeighment(
+                valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
+                valid.weighbridgeId(), supplementaryLetter.repeat(33), valid.weighment(), valid.weighedAt()));
+    }
+
 }

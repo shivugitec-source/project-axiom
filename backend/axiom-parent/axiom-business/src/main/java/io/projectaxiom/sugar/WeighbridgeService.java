@@ -75,10 +75,12 @@ public class WeighbridgeService {
     }
 
     private String requiredText(String value, String field, int maxLength) {
-        if (value == null || value.isBlank() || value.trim().length() > maxLength) {
+        String normalized = value == null ? null : value.trim();
+        if (normalized == null || normalized.isBlank()
+                || normalized.codePointCount(0, normalized.length()) > maxLength) {
             throw new IllegalArgumentException(field + " must contain 1 to " + maxLength + " characters");
         }
-        return value.trim();
+        return normalized;
     }
 
     private void establishTenant(UUID tenantId) {
