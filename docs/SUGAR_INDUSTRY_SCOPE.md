@@ -1,9 +1,9 @@
 # Sugar Industry — First Business Capability
 
 ## Goal
-Build the first sugar-mill operational workflow incrementally, beginning with supplier-linked cane weighment records. The domain foundation is not a production weighbridge integration or an approved procurement workflow.
+Build the first sugar-mill operational workflow incrementally, beginning with supplier-linked cane weighment records. This is a bounded record-capture foundation, not a production weighbridge integration or a complete procurement workflow.
 
-## Implemented invariants
+## Implemented domain invariants
 
 ### Exact net cane weight
 - All input and output quantities are explicitly in kilograms.
@@ -16,14 +16,22 @@ Build the first sugar-mill operational workflow incrementally, beginning with su
 - An immutable record associates a tenant, mill organization, supplier party, weighbridge, vehicle registration, weighment and capture timestamp.
 - Required identifiers, weighment and capture time cannot be null; vehicle registration cannot be blank.
 - The record preserves exact decimal weighment values and the supplied capture timestamp.
-- The record does not itself prove that a referenced supplier, mill or weighbridge exists or belongs to the tenant; persistence must enforce those relationships with tenant-consistent foreign keys and authorization.
+- The domain record is deliberately independent of database and HTTP concerns.
 
-## Proposed follow-on requirements (not yet implemented)
-1. Define tenant-owned mill and weighbridge master records and authorized scale operators.
-2. Define delivery/ticket identity, duplicate prevention, lifecycle and audit requirements with mill operators.
-3. Persist supplier-linked delivery weighments using tenant-consistent foreign keys and forced RLS.
-4. Expose authenticated APIs with explicit tenant permission checks; remove local-profile-only restrictions only after production authorization is ready.
-5. Define scale integration, calibration evidence, unit conversion, acceptance/rejection, quality, recovery and procurement settlement with validated business rules.
+## Persistence/API increment in progress
+The branch `feature/sugar-delivery-persistence-api` is implementing the following bounded scope; these items are not considered delivered until exact-head CI passes and the pull request is merged.
 
-## Explicit exclusions from the current increment
-No HTTP endpoints, database tables, migration, scale integration, delivery acceptance, quality/recovery policy, financial settlement, price policy, sugar production, inventory posting or production deployment. Domain and regulatory rules must be validated before introducing them.
+1. Tenant-owned weighbridge master data associated with a mill organization.
+2. Persisted cane weighment records with tenant-consistent foreign keys to the mill organization, supplier party and that mill's weighbridge.
+3. Forced row-level security on both new tenant-owned tables, restricted to the `axiom_app` runtime role.
+4. Explicit runtime DML grants and permission catalogue entries for weighbridge and cane-delivery read/manage operations.
+5. Service-level checks for active mill organization, active supplier party with the SUPPLIER role, active weighbridge assigned to the selected mill, nonblank vehicle registration and valid exact weighment.
+6. Local-profile-only REST endpoints:
+   - `POST/GET /api/v1/tenants/{tenantId}/weighbridges` (GET requires `organizationId`)
+   - `POST/GET /api/v1/tenants/{tenantId}/sugar/cane-deliveries` (GET requires `millOrganizationId`)
+7. PostgreSQL integration tests for exact decimal persistence, tenant isolation, RLS and cross-tenant/reference rejection.
+
+The controllers remain local-profile-only, matching the existing organization and party API posture. The permission annotations establish the intended permission boundary, but this branch does not claim production endpoint availability or production identity-provider onboarding.
+
+## Explicit exclusions
+No hardware/scale integration, calibration or legal-metrology evidence, delivery-ticket numbering, duplicate-ticket policy, acceptance/rejection, quality testing, recovery calculation, payable quantity, price policy, procurement settlement, farmer payment, inventory posting, sugar production or production deployment. Those require separately validated mill operating and regulatory requirements.
