@@ -513,3 +513,14 @@
 - The PR updated feature status for the supplier-linked cane delivery record and the roadmap. The Render static site is live at https://axiom-control-center.onrender.com.
 - Post-merge source review found that the auto-refresh statement had been appended with literal escaped newline sequences. Backend CI did not parse browser JavaScript, so its green result did not detect this client-side defect.
 - Corrective branch `fix/control-center-js-validation` replaces the malformed suffix with valid JavaScript, adds a `node --check control-center/app.js` CI step and a Python regression assertion for the refresh statement. This corrective change is pending its own exact-head CI validation; do not describe the deployed dashboard refresh as corrected until Render has redeployed the corrected main commit.
+
+
+### Sugar Industry — tenant-scoped weighbridge and cane delivery persistence/API (in progress)
+- Branch: `feature/sugar-delivery-persistence-api`, based on main `504d5617b872c50e3d86f472106421c58d7deeba`.
+- Adds Flyway V8 with tenant-owned `weighbridge` and `cane_delivery_weighment` tables, composite same-tenant/same-mill foreign keys, exact unconstrained PostgreSQL NUMERIC weight columns, nonnegative/tare boundary checks and runtime-role-only RLS policies.
+- Adds explicit `axiom_app` DML grants and tenant permission catalogue entries for weighbridge and cane-delivery read/manage operations.
+- Adds JDBC services that establish transaction-local tenant context and validate active mill, supplier party with SUPPLIER role, and active weighbridge assigned to the selected mill before recording a weighment.
+- Adds local-profile-only REST endpoints for weighbridge master data and cane delivery registration/listing. Production API exposure remains deferred; existing organization and party controllers are also local-profile-only.
+- Adds PostgreSQL integration coverage for exact decimal persistence, tenant isolation, RLS and cross-tenant/reference rejection; extends the schema/RLS inventory assertions.
+- Explicitly excludes scale hardware/calibration, delivery ticket lifecycle, acceptance, quality/recovery, pricing, payable quantity, procurement settlement and farmer payment.
+- Pending: compile/integration CI, exact-head PR and merge validation. No delivery API is considered shipped until those checks pass.
