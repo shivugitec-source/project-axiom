@@ -130,4 +130,46 @@ class CaneDeliveryPersistenceIntegrationTest {
             assertThat(policyRole).contains("axiom_app");
         }
     }
+
+    @Test
+    void persistedDeliveryWeighmentsAreAppendOnlyForRuntimeRole() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_APPEND_" + suffix, "Append-only Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_" + suffix, "Append-only Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Append-only Supplier", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridge = weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_APPEND_" + suffix, "Append-only Weighbridge");
+        CaneDeliveryWeighment delivery = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-AB-1234",
+                new BigDecimal("1200.125"), new BigDecimal("300.025"),
+                Instant.parse("2026-11-30T01:00:00Z"));
+
+        Boolean appendOnlyPrivileges = jdbc.queryForObject("""
+                SELECT has_table_privilege(current_user, 'axiom.cane_delivery_weighment', 'SELECT')
+                    AND has_table_privilege(current_user, 'axiom.cane_delivery_weighment', 'INSERT')
+                    AND NOT has_table_privilege(current_user, 'axiom.cane_delivery_weighment', 'UPDATE')
+                    AND NOT has_table_privilege(current_user, 'axiom.cane_delivery_weighment', 'DELETE')
+                """, Boolean.class);
+        assertThat(appendOnlyPrivileges)
+                .as("runtime role may read and insert immutable delivery records, but cannot update or delete them")
+                .isTrue();
+
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE axiom.cane_delivery_weighment
+                SET vehicle_registration = ?
+                WHERE tenant_id = ? AND id = ?
+                """, "KA-23-CD-5678", tenant.id(), delivery.id()))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                DELETE FROM axiom.cane_delivery_weighment
+                WHERE tenant_id = ? AND id = ?
+                """, tenant.id(), delivery.id()))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+
+        assertThat(deliveryService.listForMill(tenant.id(), mill.id()))
+                .extracting(CaneDeliveryWeighment::id).containsExactly(delivery.id());
+    }
+
 }
