@@ -133,6 +133,7 @@ class AxiomApplicationIntegrationTest {
                 ORDER BY table_name
                 """, String.class);
         assertThat(migratedTables).containsExactly(
+                "cane_delivery_weighment",
                 "membership_role",
                 "organization",
                 "party",
@@ -143,7 +144,8 @@ class AxiomApplicationIntegrationTest {
                 "tenant",
                 "tenant_membership",
                 "tenant_role",
-                "user_identity");
+                "user_identity",
+                "weighbridge");
     }
 
     @Test
@@ -391,6 +393,7 @@ class AxiomApplicationIntegrationTest {
                 """, String.class);
 
         assertThat(tenantTables).containsExactlyInAnyOrder(
+                "cane_delivery_weighment",
                 "membership_role",
                 "organization",
                 "party",
@@ -398,7 +401,8 @@ class AxiomApplicationIntegrationTest {
                 "party_role",
                 "role_permission",
                 "tenant_membership",
-                "tenant_role");
+                "tenant_role",
+                "weighbridge");
 
         for (String table : tenantTables) {
             Boolean tenantIdNotNull = jdbcTemplate.queryForObject("""
