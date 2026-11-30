@@ -2,6 +2,7 @@ package io.projectaxiom.bootstrap.sugar;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,6 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,6 +45,9 @@ class CaneDeliveryPersistenceIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     void deliveryIsPersistedWithExactWeightsAndTenantConsistentReferences() {
@@ -170,6 +176,80 @@ class CaneDeliveryPersistenceIntegrationTest {
 
         assertThat(deliveryService.listForMill(tenant.id(), mill.id()))
                 .extracting(CaneDeliveryWeighment::id).containsExactly(delivery.id());
+    }
+
+    @Test
+    void caneDeliveryRowLevelSecurityFiltersReadsAndRejectsCrossTenantWrites() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenantA = organizationService.createTenant("CANE_RLS_A_" + suffix, "RLS Tenant A");
+        Tenant tenantB = organizationService.createTenant("CANE_RLS_B_" + suffix, "RLS Tenant B");
+        Organization millA = organizationService.createOrganization(
+                tenantA.id(), null, "MILL_RLS_A_" + suffix, "RLS Mill A", "LEGAL_ENTITY");
+        Organization millB = organizationService.createOrganization(
+                tenantB.id(), null, "MILL_RLS_B_" + suffix, "RLS Mill B", "LEGAL_ENTITY");
+        Party supplierA = partyService.createParty(
+                tenantA.id(), PartyType.ORGANIZATION, "RLS Supplier A", Set.of(PartyRole.SUPPLIER));
+        Party supplierB = partyService.createParty(
+                tenantB.id(), PartyType.ORGANIZATION, "RLS Supplier B", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridgeA = weighbridgeService.create(
+                tenantA.id(), millA.id(), "WB_RLS_A_" + suffix, "RLS Weighbridge A");
+        Weighbridge weighbridgeB = weighbridgeService.create(
+                tenantB.id(), millB.id(), "WB_RLS_B_" + suffix, "RLS Weighbridge B");
+        Instant weighedAt = Instant.parse("2026-11-30T01:00:00Z");
+
+        CaneDeliveryWeighment deliveryA = deliveryService.register(
+                tenantA.id(), millA.id(), supplierA.id(), weighbridgeA.id(), "KA-23-RL-0001",
+                new BigDecimal("1000"), new BigDecimal("200"), weighedAt);
+        CaneDeliveryWeighment deliveryB = deliveryService.register(
+                tenantB.id(), millB.id(), supplierB.id(), weighbridgeB.id(), "KA-23-RL-0002",
+                new BigDecimal("1200"), new BigDecimal("300"), weighedAt);
+
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        List<UUID> tenantAVisible = transaction.execute(status -> {
+            assertThat(jdbc.queryForObject("SELECT current_user", String.class)).isEqualTo("axiom_app");
+            jdbc.queryForObject("SELECT set_config('axiom.tenant_id', ?, true)",
+                    String.class, tenantA.id().toString());
+            return jdbc.query("SELECT id FROM axiom.cane_delivery_weighment WHERE id IN (?, ?)",
+                    (rs, row) -> rs.getObject("id", UUID.class), deliveryA.id(), deliveryB.id());
+        });
+        assertThat(tenantAVisible).containsExactly(deliveryA.id());
+
+        List<UUID> tenantBVisible = transaction.execute(status -> {
+            jdbc.queryForObject("SELECT set_config('axiom.tenant_id', ?, true)",
+                    String.class, tenantB.id().toString());
+            return jdbc.query("SELECT id FROM axiom.cane_delivery_weighment WHERE id IN (?, ?)",
+                    (rs, row) -> rs.getObject("id", UUID.class), deliveryA.id(), deliveryB.id());
+        });
+        assertThat(tenantBVisible).containsExactly(deliveryB.id());
+
+        List<UUID> visibleWithoutTenant = transaction.execute(status -> {
+            jdbc.queryForObject("SELECT set_config('axiom.tenant_id', '', true)", String.class);
+            return jdbc.query("SELECT id FROM axiom.cane_delivery_weighment WHERE id IN (?, ?)",
+                    (rs, row) -> rs.getObject("id", UUID.class), deliveryA.id(), deliveryB.id());
+        });
+        assertThat(visibleWithoutTenant).isEmpty();
+
+        assertThatThrownBy(() -> transaction.execute(status -> {
+            jdbc.queryForObject("SELECT set_config('axiom.tenant_id', ?, true)",
+                    String.class, tenantA.id().toString());
+            return jdbc.update("""
+                    INSERT INTO axiom.cane_delivery_weighment (
+                        id, tenant_id, mill_organization_id, supplier_party_id,
+                        weighbridge_id, vehicle_registration, gross_kilograms,
+                        tare_kilograms, weighed_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, UUID.randomUUID(), tenantB.id(), millB.id(), supplierB.id(), weighbridgeB.id(),
+                    "KA-23-RL-0003", new BigDecimal("900"), new BigDecimal("100"),
+                    java.sql.Timestamp.from(weighedAt));
+        })).isInstanceOf(org.springframework.dao.DataAccessException.class);
+
+        List<UUID> tenantBVisibleAfterRejectedInsert = transaction.execute(status -> {
+            jdbc.queryForObject("SELECT set_config('axiom.tenant_id', ?, true)",
+                    String.class, tenantB.id().toString());
+            return jdbc.query("SELECT id FROM axiom.cane_delivery_weighment WHERE id IN (?, ?)",
+                    (rs, row) -> rs.getObject("id", UUID.class), deliveryA.id(), deliveryB.id());
+        });
+        assertThat(tenantBVisibleAfterRejectedInsert).containsExactly(deliveryB.id());
     }
 
 }
