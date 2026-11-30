@@ -28,7 +28,7 @@ class CiFailureDispatchTests(unittest.TestCase):
 
     def test_github_token_permissions_remain_read_only(self):
         permissions = self.workflow.split("permissions:", 1)[1].split("concurrency:", 1)[0]
-        self.assertEqual("  contents: read\n\n", permissions)
+        self.assertEqual(["contents: read"], [line.strip() for line in permissions.splitlines() if line.strip()])
 
     def test_dispatch_payload_contains_identity_and_exact_run_coordinates(self):
         self.assertIn('--arg event "axiom.ci.failure"', self.workflow)
