@@ -37,6 +37,7 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertNotIn("pull-requests: write", permissions)
 
     def test_dispatch_payload_contains_identity_and_exact_run_coordinates(self):
+        self.assertIn("--arg event ", self.workflow)
         for field in (
             "repository", "workflow", "run_id", "run_attempt", "head_sha",
             "head_branch", "event_name", "run_url", "actor",
