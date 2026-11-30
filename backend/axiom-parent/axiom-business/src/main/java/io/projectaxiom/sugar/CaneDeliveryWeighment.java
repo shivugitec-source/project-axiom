@@ -32,5 +32,9 @@ public record CaneDeliveryWeighment(
         if (vehicleRegistration == null || vehicleRegistration.isBlank()) {
             throw new IllegalArgumentException("Vehicle registration is required");
         }
+        vehicleRegistration = vehicleRegistration.trim();
+        if (vehicleRegistration.length() > 32) {
+            throw new IllegalArgumentException("Vehicle registration must contain 1 to 32 characters");
+        }
     }
 }

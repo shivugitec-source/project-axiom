@@ -65,6 +65,22 @@ class CaneDeliveryWeighmentTest {
     }
 
     @Test
+    void trimsVehicleRegistrationAndEnforcesTheExistingThirtyTwoCharacterLimit() {
+        CaneDeliveryWeighment valid = validRecord();
+        CaneDeliveryWeighment normalized = new CaneDeliveryWeighment(
+                valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
+                valid.weighbridgeId(), "  KA-23-AB-1234  ", valid.weighment(), valid.weighedAt());
+        assertEquals("KA-23-AB-1234", normalized.vehicleRegistration());
+
+        assertDoesNotThrow(() -> new CaneDeliveryWeighment(
+                valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
+                valid.weighbridgeId(), "A".repeat(32), valid.weighment(), valid.weighedAt()));
+        assertThrows(IllegalArgumentException.class, () -> new CaneDeliveryWeighment(
+                valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
+                valid.weighbridgeId(), "A".repeat(33), valid.weighment(), valid.weighedAt()));
+    }
+
+    @Test
     void preservesExactWeighmentAndCaptureTime() {
         CaneDeliveryWeighment record = validRecord();
         assertEquals(0, new BigDecimal("18540.75").compareTo(record.weighment().grossKilograms()));
