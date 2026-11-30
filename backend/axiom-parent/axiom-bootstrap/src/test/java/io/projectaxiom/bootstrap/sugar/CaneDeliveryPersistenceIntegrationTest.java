@@ -91,6 +91,29 @@ class CaneDeliveryPersistenceIntegrationTest {
     }
 
     @Test
+    void rejectsWeighbridgeAssignedToDifferentMillWithinSameTenant() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_MILL_" + suffix, "Cane Mill Tenant");
+        Organization registeredMill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_A_" + suffix, "Registered Mill", "LEGAL_ENTITY");
+        Organization requestedMill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_B_" + suffix, "Different Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Mill Assignment Supplier", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridge = weighbridgeService.create(
+                tenant.id(), registeredMill.id(), "WB_MILL_" + suffix, "Registered Mill Weighbridge");
+
+        assertThatThrownBy(() -> deliveryService.register(
+                tenant.id(), requestedMill.id(), supplier.id(), weighbridge.id(), "KA-23-AB-1234",
+                new BigDecimal("1000"), new BigDecimal("100"), Instant.parse("2026-11-30T01:00:00Z")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("weighbridge");
+
+        assertThat(deliveryService.listForMill(tenant.id(), registeredMill.id())).isEmpty();
+        assertThat(deliveryService.listForMill(tenant.id(), requestedMill.id())).isEmpty();
+    }
+
+    @Test
     void tenantOwnedSugarTablesForceRowLevelSecurity() {
         for (String table : Set.of("weighbridge", "cane_delivery_weighment")) {
             Boolean forcedRls = jdbc.queryForObject("""
