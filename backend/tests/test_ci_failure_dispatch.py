@@ -41,8 +41,14 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("Authorization: Bearer", self.workflow)
         self.assertIn("application/json", self.workflow)
 
-    def test_missing_agent_configuration_fails_visibly(self):
-        self.assertIn("No engineering agent was awakened", self.workflow)
+    def test_missing_agent_configuration_is_reported_without_false_failure_or_dispatch(self):
+        self.assertIn("no engineering agent was awakened", self.workflow)
+        self.assertIn("::warning::", self.workflow)
+        self.assertIn("Incident dispatch not configured", self.workflow)
+        missing_guard = 'if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]'
+        curl_request = "curl --silent --show-error --fail-with-body"
+        self.assertLess(self.workflow.index(missing_guard), self.workflow.index(curl_request))
+        self.assertIn("exit 0", self.workflow[self.workflow.index(missing_guard):self.workflow.index(curl_request)])
         self.assertIn("AXIOM_AGENT_WEBHOOK_URL", self.workflow)
         self.assertIn("AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
         self.assertIn("not active", self.documentation)

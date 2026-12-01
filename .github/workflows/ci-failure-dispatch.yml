@@ -40,8 +40,12 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]; then
-            echo "::error::Agent webhook is not configured. No engineering agent was awakened. Configure AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN."
-            exit 1
+            message="Incident receiver is not configured; no engineering agent was awakened. Configure AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN to enable dispatch."
+            echo "::warning::${message}"
+            if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+              printf '### Incident dispatch not configured\n\n%s\n' "${message}" >> "${GITHUB_STEP_SUMMARY}"
+            fi
+            exit 0
           fi
           if [[ -z "${AGENT_WEBHOOK_URL}" || -z "${AGENT_WEBHOOK_TOKEN}" ]]; then
             echo "::error::Configure both AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN repository secrets."
