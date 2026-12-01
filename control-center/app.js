@@ -93,21 +93,6 @@ async function refresh(){
     $("branch-protection-detail").textContent = mainBranch.reason.message;
     $("branch-protection-status").className = "protection-state";
   }
-  if(mainBranch.status==="fulfilled") {
-    const branch = mainBranch.value;
-    const required = branch.protection?.required_status_checks;
-    $("branch-protection-status").textContent = branch.protected ? "Protected" : "Not protected";
-    $("branch-protection-detail").textContent = branch.protected
-      ? (required?.contexts?.length || required?.checks?.length
-          ? `Required checks: ${(required.contexts || required.checks.map(check => check.context)).join(", ")}`
-          : "Protection is enabled; required status checks were not reported.")
-      : "Required checks are not enforced on main.";
-    $("branch-protection-status").className = branch.protected ? "protection-state good" : "protection-state warning";
-  } else {
-    $("branch-protection-status").textContent = "Unavailable";
-    $("branch-protection-detail").textContent = mainBranch.reason.message;
-    $("branch-protection-status").className = "protection-state";
-  }
   if(runs.status==="fulfilled"){
     const list=runs.value.workflow_runs||[],backendList=backendRuns.status==="fulfilled"?(backendRuns.value.workflow_runs||[]):[],latest=latestBackendRun(backendList);
     $("ci-status").textContent=backendRuns.status==="fulfilled"?(latest?runLabel(latest):"No Backend CI runs"):"Unavailable";
