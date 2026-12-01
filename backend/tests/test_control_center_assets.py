@@ -66,7 +66,7 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn('backendList=backendRuns.status==="fulfilled"?(backendRuns.value.workflow_runs||[]):[]', self.javascript)
         self.assertIn('latest=latestBackendRun(backendList)', self.javascript)
         self.assertIn('github("actions/runs?per_page=8")', self.javascript)
-        self.assertIn("LATEST BACKEND CI", self.html)
+        self.assertIn("LATEST MAIN BACKEND CI", self.html)
         self.assertIn("shortSha(latest.head_sha)", self.javascript)
 
     def test_latest_ci_metric_is_scoped_to_main_not_pull_request_branches(self):
