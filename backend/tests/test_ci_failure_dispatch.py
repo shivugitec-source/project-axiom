@@ -88,6 +88,33 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("NEXT_TASK", self.documentation)
         self.assertIn("exact SHA", self.documentation)
 
+    def test_published_event_schema_matches_the_dispatch_payload_without_secrets(self):
+        import json
+
+        schema_path = ROOT / "docs" / "ci-failure-event.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        expected = {
+            "event_type", "repository", "workflow", "run_id", "run_attempt",
+            "head_sha", "head_branch", "event_name", "run_url", "actor",
+            "pull_request_number",
+        }
+        self.assertEqual(expected, set(schema["properties"]))
+        self.assertEqual(expected, set(schema["required"]))
+        self.assertTrue(schema["additionalProperties"] is False)
+        self.assertEqual(
+            ["axiom.ci.failure", "axiom.ci.failure.test"],
+            schema["properties"]["event_type"]["enum"],
+        )
+        self.assertNotIn("token", schema["properties"])
+        self.assertNotIn("authorization", schema["properties"])
+        workflow_argument_names = {
+            "pull_request_number": "pr_number",
+        }
+        for field in expected - {"event_type"}:
+            argument = workflow_argument_names.get(field, field)
+            self.assertIn(f"--arg {argument}", self.workflow)
+        self.assertIn("pull_request_number:$pr_number", self.workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

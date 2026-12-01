@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/shivugitec-source/project-axiom/blob/main/docs/ci-failure-event.schema.json",
+  "title": "Project Axiom CI failure dispatch event",
+  "description": "Authenticated receiver request body. The test event is a connectivity check and must never enqueue repair.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_type",
+    "repository",
+    "workflow",
+    "run_id",
+    "run_attempt",
+    "head_sha",
+    "head_branch",
+    "event_name",
+    "run_url",
+    "actor",
+    "pull_request_number"
+  ],
+  "properties": {
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "axiom.ci.failure",
+        "axiom.ci.failure.test"
+      ]
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "workflow": {
+      "type": "string",
+      "minLength": 1
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "run_attempt": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{40}$"
+    },
+    "head_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "run_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pull_request_number": {
+      "type": "string",
+      "pattern": "^(|[1-9][0-9]*)$"
+    }
+  }
+}
