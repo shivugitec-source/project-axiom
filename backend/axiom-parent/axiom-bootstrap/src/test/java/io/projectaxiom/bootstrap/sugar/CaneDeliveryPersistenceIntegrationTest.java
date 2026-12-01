@@ -394,4 +394,33 @@ class CaneDeliveryPersistenceIntegrationTest {
                 .containsExactly(newerDelivery.id(), olderDelivery.id());
     }
 
+
+    @Test
+    void listsDeliveriesWithEqualWeighingTimesInStableIdOrder() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_TIE_" + suffix, "Delivery Tie Ordering Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_TIE_" + suffix, "Delivery Tie Ordering Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Delivery Tie Ordering Supplier", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridge = weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_TIE_" + suffix, "Delivery Tie Ordering Weighbridge");
+
+        Instant sameTime = Instant.parse("2026-11-30T03:00:00Z");
+        CaneDeliveryWeighment first = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-TI-0001",
+                new BigDecimal("1000"), new BigDecimal("200"), sameTime);
+        CaneDeliveryWeighment second = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-TI-0002",
+                new BigDecimal("1100"), new BigDecimal("250"), sameTime);
+
+        List<UUID> expected = java.util.stream.Stream.of(first.id(), second.id())
+                .sorted(java.util.Comparator.comparing(UUID::toString))
+                .toList();
+        assertThat(deliveryService.listForMill(tenant.id(), mill.id()))
+                .extracting(CaneDeliveryWeighment::id)
+                .containsExactlyElementsOf(expected);
+    }
+
+
 }
