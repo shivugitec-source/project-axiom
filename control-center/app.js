@@ -86,7 +86,8 @@ async function refresh(){
   if(pulls.status==="fulfilled"){
     const list=pulls.value||[];$("open-pr-count").textContent=list.length;
     $("pr-list").innerHTML=list.length?list.map(pr=>`<div class="activity-item"><a href="${esc(pr.html_url)}" target="_blank" rel="noreferrer">#${esc(pr.number)} · ${esc(pr.title)} ↗</a><div class="activity-meta"><span>${esc(pr.user?.login||"unknown")}</span><span>Updated ${esc(date(pr.updated_at))}</span></div></div>`).join(""):'<p class="section-copy">No open pull requests.</p>';
-    const classify = branch => branch.startsWith("engineering/ci-") || branch.includes("ci-event") ? "CI reliability" : branch.includes("sugar") ? "Sugar industry" : branch.includes("control-center") ? "Control Center" : "Platform foundation";
+    // Control Center prefixes take precedence for cross-domain branches such as feature/control-center-sugar-delivery-status.
+    const classify = branch => branch.startsWith("engineering/ci-") || branch.includes("ci-event") ? "CI reliability" : branch.includes("control-center") ? "Control Center" : branch.includes("sugar") ? "Sugar industry" : "Platform foundation";
     const grouped = new Map();
     for (const pr of list) {
       const lane = classify(pr.head?.ref || "");
