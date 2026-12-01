@@ -88,6 +88,8 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn('branch.protected ? "Protected" : "Not protected"', self.javascript)
         self.assertIn("Required checks are not enforced on main.", self.javascript)
         self.assertIn("branch.protection?.required_status_checks", self.javascript)
+        self.assertEqual(1, self.javascript.count('if(mainBranch.status==="fulfilled") {'))
+        self.assertIn(".protection-state.warning", self.css)
 
     def test_external_links_open_safely(self):
         for link in self.parser.external_blank_links:
