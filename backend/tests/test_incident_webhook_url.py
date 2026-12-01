@@ -41,6 +41,7 @@ class IncidentWebhookUrlTests(unittest.TestCase):
             "https://receiver.example/hook#fragment",
             "https://receiver.example/hook\n",
             "https://receiver.example:99999/hook",
+            "https://receiver.example:/hook",
             "https://[invalid-ipv6/hook",
         ):
             with self.subTest(value=value), self.assertRaises(ValueError):

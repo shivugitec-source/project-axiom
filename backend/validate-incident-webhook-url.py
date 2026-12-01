@@ -45,6 +45,8 @@ def validate_webhook_url(value: str) -> None:
         raise ValueError("webhook URL must not contain embedded credentials")
     if parsed.fragment:
         raise ValueError("webhook URL must not contain a fragment")
+    if parsed.netloc.endswith(":"):
+        raise ValueError("webhook URL must not contain an empty port")
     _validate_hostname(hostname)
     if port is not None and not 1 <= port <= 65535:
         raise ValueError("webhook URL port must be between 1 and 65535")
