@@ -61,6 +61,14 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertTrue(targets)
         self.assertFalse(targets - self.parser.ids, targets - self.parser.ids)
 
+    def test_control_center_prefix_precedes_sugar_domain_classifier(self):
+        classifier = self.javascript.split("const classify =", 1)[1].split(";", 1)[0]
+        self.assertLess(
+            classifier.index('branch.includes("control-center")'),
+            classifier.index('branch.includes("sugar")'),
+        )
+        self.assertIn("feature/control-center-sugar-delivery-status", self.javascript)
+
     def test_latest_ci_metric_queries_backend_workflow_independently(self):
         self.assertIn('github("actions/workflows/backend-ci.yml/runs?branch=main&per_page=1")', self.javascript)
         self.assertIn('backendList=backendRuns.status==="fulfilled"?(backendRuns.value.workflow_runs||[]):[]', self.javascript)
