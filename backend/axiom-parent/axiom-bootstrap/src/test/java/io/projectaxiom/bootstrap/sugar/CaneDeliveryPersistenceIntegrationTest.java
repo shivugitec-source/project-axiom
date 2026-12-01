@@ -423,4 +423,32 @@ class CaneDeliveryPersistenceIntegrationTest {
     }
 
 
+
+    @Test
+    void persistsAndListsAZeroNetWeighmentWithoutChangingCapturedGrossOrTare() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_ZERO_" + suffix, "Zero Net Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_ZERO_" + suffix, "Zero Net Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Zero Net Supplier", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridge = weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_ZERO_" + suffix, "Zero Net Weighbridge");
+
+        BigDecimal capturedWeight = new BigDecimal("1250.375");
+        CaneDeliveryWeighment delivery = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-ZR-0001",
+                capturedWeight, capturedWeight, Instant.parse("2026-12-01T04:00:00Z"));
+
+        assertThat(delivery.weighment().grossKilograms()).isEqualByComparingTo(capturedWeight);
+        assertThat(delivery.weighment().tareKilograms()).isEqualByComparingTo(capturedWeight);
+        assertThat(delivery.weighment().netKilograms()).isEqualByComparingTo(BigDecimal.ZERO);
+
+        CaneDeliveryWeighment persisted = deliveryService.listForMill(tenant.id(), mill.id()).getFirst();
+        assertThat(persisted.id()).isEqualTo(delivery.id());
+        assertThat(persisted.weighment().grossKilograms()).isEqualByComparingTo(capturedWeight);
+        assertThat(persisted.weighment().tareKilograms()).isEqualByComparingTo(capturedWeight);
+        assertThat(persisted.weighment().netKilograms()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
 }
