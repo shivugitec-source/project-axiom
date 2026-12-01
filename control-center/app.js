@@ -81,10 +81,11 @@ async function refresh(){
   if(mainBranch.status==="fulfilled") {
     const branch = mainBranch.value;
     const required = branch.protection?.required_status_checks;
+    const contexts = required?.contexts ?? required?.checks?.map(check => check.context) ?? [];
     $("branch-protection-status").textContent = branch.protected ? "Protected" : "Not protected";
     $("branch-protection-detail").textContent = branch.protected
-      ? (required?.contexts?.length || required?.checks?.length
-          ? `Required checks: ${(required.contexts || required.checks.map(check => check.context)).join(", ")}`
+      ? (contexts.length
+          ? `Required checks: ${contexts.join(", ")}`
           : "Protection is enabled; required status checks were not reported.")
       : "Required checks are not enforced on main.";
     $("branch-protection-status").className = branch.protected ? "protection-state good" : "protection-state warning";
