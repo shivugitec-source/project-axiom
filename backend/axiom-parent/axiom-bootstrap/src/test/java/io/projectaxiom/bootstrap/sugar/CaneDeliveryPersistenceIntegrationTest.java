@@ -368,4 +368,30 @@ class CaneDeliveryPersistenceIntegrationTest {
         }
     }
 
+
+    @Test
+    void listsMillDeliveriesNewestFirst() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_ORDER_" + suffix, "Delivery Ordering Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_ORDER_" + suffix, "Delivery Ordering Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Delivery Ordering Supplier", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridge = weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_ORDER_" + suffix, "Delivery Ordering Weighbridge");
+
+        Instant earlier = Instant.parse("2026-11-30T01:00:00Z");
+        Instant later = Instant.parse("2026-11-30T02:00:00Z");
+        CaneDeliveryWeighment olderDelivery = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-OD-0001",
+                new BigDecimal("1000"), new BigDecimal("200"), earlier);
+        CaneDeliveryWeighment newerDelivery = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-OD-0002",
+                new BigDecimal("1200"), new BigDecimal("300"), later);
+
+        assertThat(deliveryService.listForMill(tenant.id(), mill.id()))
+                .extracting(CaneDeliveryWeighment::id)
+                .containsExactly(newerDelivery.id(), olderDelivery.id());
+    }
+
 }
