@@ -107,8 +107,13 @@ class CiFailureDispatchTests(unittest.TestCase):
         )
         self.assertNotIn("token", schema["properties"])
         self.assertNotIn("authorization", schema["properties"])
+        workflow_argument_names = {
+            "pull_request_number": "pr_number",
+        }
         for field in expected - {"event_type"}:
-            self.assertIn(f"--arg {field}", self.workflow)
+            argument = workflow_argument_names.get(field, field)
+            self.assertIn(f"--arg {argument}", self.workflow)
+        self.assertIn("pull_request_number:$pr_number", self.workflow)
 
 
 if __name__ == "__main__":
