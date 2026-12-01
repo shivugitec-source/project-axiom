@@ -51,10 +51,7 @@ jobs:
             echo "::error::Configure both AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN repository secrets."
             exit 1
           fi
-          if [[ "${AGENT_WEBHOOK_URL}" != https://* ]]; then
-            echo "::error::Agent webhook URL must use HTTPS."
-            exit 1
-          fi
+          python3 backend/validate-incident-webhook-url.py "${AGENT_WEBHOOK_URL}"
 
           if [[ "${SMOKE_TEST}" == "true" ]]; then
             event_type="axiom.ci.failure.test"

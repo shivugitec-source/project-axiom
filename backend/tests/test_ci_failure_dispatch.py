@@ -62,11 +62,11 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertLess(self.workflow.index(partial_guard), self.workflow.index(curl_request))
 
     def test_receiver_requires_https_and_curl_cannot_downgrade_or_follow_redirects(self):
-        https_guard = 'if [[ "${AGENT_WEBHOOK_URL}" != https://* ]]'
+        validator = 'python3 backend/validate-incident-webhook-url.py "${AGENT_WEBHOOK_URL}"'
         curl_request = "curl --silent --show-error --fail-with-body"
 
-        self.assertIn(https_guard, self.workflow)
-        self.assertLess(self.workflow.index(https_guard), self.workflow.index(curl_request))
+        self.assertIn(validator, self.workflow)
+        self.assertLess(self.workflow.index(validator), self.workflow.index(curl_request))
         self.assertIn("--proto '=https' --tlsv1.2", self.workflow)
         self.assertNotIn("--location", self.workflow)
 
