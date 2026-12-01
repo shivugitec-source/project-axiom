@@ -67,7 +67,8 @@ async function refresh(){
     github("actions/runs?per_page=8"),
     github("actions/workflows/backend-ci.yml/runs?branch=main&per_page=1"),
     github("pulls?state=open&per_page=10"),
-    github("")
+    github(""),
+    github("branches/main")
   ]);
   const [commits,runs,backendRuns,pulls,repo,mainBranch] = results;
   if(repo.status==="fulfilled"){
