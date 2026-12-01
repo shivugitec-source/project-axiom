@@ -81,6 +81,14 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("actions/workflows/backend-ci.yml/runs?branch=main&per_page=1", self.javascript)
         self.assertNotIn("actions/workflows/backend-ci.yml/runs?per_page=1", self.javascript)
 
+    def test_delivery_view_exposes_live_main_branch_protection_state(self):
+        self.assertIn('github("branches/main")', self.javascript)
+        self.assertIn('id="branch-protection-status"', self.html)
+        self.assertIn('id="branch-protection-detail"', self.html)
+        self.assertIn('branch.protected ? "Protected" : "Not protected"', self.javascript)
+        self.assertIn("Required checks are not enforced on main.", self.javascript)
+        self.assertIn("branch.protection?.required_status_checks", self.javascript)
+
     def test_external_links_open_safely(self):
         for link in self.parser.external_blank_links:
             rel = set(link.get("rel", "").split())
