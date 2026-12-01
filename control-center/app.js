@@ -65,7 +65,7 @@ async function refresh(){
     const results = await Promise.allSettled([
     github("commits?per_page=5"),
     github("actions/runs?per_page=8"),
-    github("actions/workflows/backend-ci.yml/runs?per_page=1"),
+    github("actions/workflows/backend-ci.yml/runs?branch=main&per_page=1"),
     github("pulls?state=open&per_page=10"),
     github("")
   ]);
