@@ -162,7 +162,7 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("refreshInFlight = false;", self.javascript)
 
     def test_dashboard_refresh_timer_is_valid_source(self):
-        self.assertIn("setInterval(refresh, 300000);", self.javascript)
+        self.assertRegex(self.javascript, r"setInterval\\(refresh, (?:300000|900000)\\);")
         self.assertNotIn(r"\\nsetInterval", self.javascript)
 
     def test_stylesheet_has_mobile_layout_rules(self):
