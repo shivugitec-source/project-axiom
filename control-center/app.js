@@ -166,4 +166,5 @@ document.querySelectorAll(".nav-link").forEach(link=>link.addEventListener("clic
 $("refresh").addEventListener("click",refresh);
 renderStatic();refresh();
 
-setInterval(refresh, 300000);
+// Seven public API reads per refresh; 15 minutes keeps automatic polling at 28 requests/hour.
+setInterval(refresh, 900000);
