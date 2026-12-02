@@ -106,6 +106,14 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("not proof of main-branch applicability", self.html)
         self.assertIn("This inventory does not evaluate which rulesets apply to main.", self.html)
 
+    def test_ruleset_inventory_rejects_malformed_entries(self):
+        self.assertIn("rulesets.every(rule =>", self.javascript)
+        self.assertIn('rule !== null && typeof rule === "object" && !Array.isArray(rule)', self.javascript)
+        self.assertIn('["name", "target", "enforcement"].every(field =>', self.javascript)
+        self.assertIn("rule[field] == null || typeof rule[field] === \"string\"", self.javascript)
+        self.assertIn("(rule.rules == null || Array.isArray(rule.rules))", self.javascript)
+        self.assertIn('list.textContent = "GitHub returned an unexpected ruleset response.";', self.javascript)
+
     def test_external_links_open_safely(self):
         for link in self.parser.external_blank_links:
             rel = set(link.get("rel", "").split())
