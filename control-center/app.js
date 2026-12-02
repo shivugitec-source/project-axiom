@@ -70,6 +70,16 @@ function renderRulesetInventory(result) {
     return;
   }
   const rulesets = result.value;
+  const validRulesets = rulesets.every(rule =>
+    rule !== null && typeof rule === "object" && !Array.isArray(rule)
+    && ["name", "target", "enforcement"].every(field =>
+      rule[field] == null || typeof rule[field] === "string")
+    && (rule.rules == null || Array.isArray(rule.rules)));
+  if (!validRulesets) {
+    status.textContent = "Unavailable";
+    list.textContent = "GitHub returned an unexpected ruleset response.";
+    return;
+  }
   status.textContent = `${rulesets.length} visible ruleset(s)`;
   list.innerHTML = rulesets.length
     ? rulesets.map(rule => `<div class="activity-item"><b>${esc(rule.name || "Unnamed ruleset")}</b><div class="activity-meta"><span>Target: ${esc(rule.target || "unspecified")}</span><span>Enforcement: ${esc(rule.enforcement || "unspecified")}</span><span>${esc(rule.rules?.length ?? 0)} rule(s)</span></div></div>`).join("")
