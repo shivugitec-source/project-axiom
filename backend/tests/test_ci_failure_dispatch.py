@@ -135,9 +135,11 @@ class CiFailureDispatchTests(unittest.TestCase):
         ):
             self.assertIsNone(re.fullmatch(pattern, invalid))
 
-    def test_backend_push_ci_covers_security_workstream_branches(self):
+    def test_backend_push_ci_covers_every_supported_engineering_prefix(self):
         push = self.backend_workflow.split("push:", 1)[1].split("pull_request:", 1)[0]
-        self.assertIn('"security/**"', push)
+        for prefix in ("main", "development/**", "fix/**", "feature/**", "engineering/**", "docs/**", "test/**", "security/**", "feat/**"):
+            self.assertIn(prefix, push)
+        self.assertNotIn("branches-ignore:", push)
 
 
 if __name__ == "__main__":
