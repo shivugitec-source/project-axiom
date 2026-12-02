@@ -6,7 +6,7 @@ const { test } = require("node:test");
 
 const appSource = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
 
-function createDashboardHarness() {
+function createDashboardHarness(fetchImpl = () => new Promise(() => {})) {
   const elements = new Map();
   const document = {
     getElementById(id) {
@@ -28,7 +28,7 @@ function createDashboardHarness() {
   };
   const context = vm.createContext({
     document,
-    fetch: () => new Promise(() => {}),
+    fetch: fetchImpl,
     history: { replaceState() {} },
     setInterval() {},
   });
@@ -100,4 +100,31 @@ test("renders an empty successful ruleset inventory distinctly from unavailable"
   context.renderRulesetInventory({ status: "fulfilled", value: [] });
   assert.equal(elements.get("ruleset-status").textContent, "0 visible ruleset(s)");
   assert.match(elements.get("ruleset-list").innerHTML, /no repository rulesets/i);
+});
+
+
+test("coalesces overlapping dashboard refreshes into one GitHub request batch", async () => {
+  let calls = 0;
+  const fetchImpl = async (url) => {
+    calls += 1;
+    const payloads = {
+      "commits?per_page=5": [],
+      "actions/runs?per_page=8": { workflow_runs: [] },
+      "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+      "pulls?state=open&per_page=10": [],
+      "": { default_branch: "main" },
+      "branches/main": { protected: false },
+      "rulesets?per_page=100": [],
+    };
+    assert.ok(Object.hasOwn(payloads, url), `unexpected GitHub request: ${url}`);
+    return { ok: true, json: async () => payloads[url] };
+  };
+  const { context, elements } = createDashboardHarness(fetchImpl);
+
+  await Promise.all([context.refresh(), context.refresh()]);
+  assert.equal(calls, 7, "only one seven-request batch should run");
+  assert.equal(elements.get("refresh").disabled, false);
+
+  await context.refresh();
+  assert.equal(calls, 14, "a later refresh should run after the first batch completes");
 });
