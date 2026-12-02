@@ -53,7 +53,13 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
         self.assertIn("not active", self.documentation)
 
-    def test_documentation_distinguishes_unconfigured_and_partial_secret_states(self):\n        self.assertIn("Both secrets absent", self.documentation)\n        self.assertIn("exits successfully without making an HTTP request", self.documentation)\n        self.assertIn("Only one secret present", self.documentation)\n        self.assertIn("fails closed before making an HTTP request", self.documentation)\n\n    def test_partial_agent_configuration_fails_closed_before_http_dispatch(self):
+    def test_documentation_distinguishes_unconfigured_and_partial_secret_states(self):
+        self.assertIn("Both secrets absent", self.documentation)
+        self.assertIn("exits successfully without making an HTTP request", self.documentation)
+        self.assertIn("Only one secret present", self.documentation)
+        self.assertIn("fails closed before making an HTTP request", self.documentation)
+
+    def test_partial_agent_configuration_fails_closed_before_http_dispatch(self):
         partial_guard = 'if [[ -z "${AGENT_WEBHOOK_URL}" || -z "${AGENT_WEBHOOK_TOKEN}" ]]'
         curl_request = "curl --silent --show-error --fail-with-body"
 
