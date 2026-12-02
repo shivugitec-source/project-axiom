@@ -7,6 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci-failure-dispatch.yml"
+BACKEND_WORKFLOW = ROOT / ".github" / "workflows" / "backend-ci.yml"
 DOC = ROOT / "docs" / "CI_EVENT_DRIVEN_REPAIR.md"
 
 
@@ -14,6 +15,7 @@ class CiFailureDispatchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
+        cls.backend_workflow = BACKEND_WORKFLOW.read_text(encoding="utf-8")
         cls.documentation = DOC.read_text(encoding="utf-8")
 
     def test_dispatch_is_triggered_only_for_failed_backend_ci_completion(self):
@@ -98,8 +100,7 @@ class CiFailureDispatchTests(unittest.TestCase):
     def test_published_event_schema_matches_the_dispatch_payload_without_secrets(self):
         import json
 
-        schema_path = ROOT / "docs" / "ci-failure-event.schema.json"
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        schema = json.loads((ROOT / "docs" / "ci-failure-event.schema.json").read_text(encoding="utf-8"))
         expected = {
             "event_type", "repository", "workflow", "run_id", "run_attempt",
             "head_sha", "head_branch", "event_name", "run_url", "actor",
@@ -114,9 +115,7 @@ class CiFailureDispatchTests(unittest.TestCase):
         )
         self.assertNotIn("token", schema["properties"])
         self.assertNotIn("authorization", schema["properties"])
-        workflow_argument_names = {
-            "pull_request_number": "pr_number",
-        }
+        workflow_argument_names = {"pull_request_number": "pr_number"}
         for field in expected - {"event_type"}:
             argument = workflow_argument_names.get(field, field)
             self.assertIn(f"--arg {argument}", self.workflow)
@@ -135,6 +134,10 @@ class CiFailureDispatchTests(unittest.TestCase):
             "https://github.com/owner/repo/actions/runs/123456?redirect=elsewhere",
         ):
             self.assertIsNone(re.fullmatch(pattern, invalid))
+
+    def test_backend_push_ci_covers_security_workstream_branches(self):
+        push = self.backend_workflow.split("push:", 1)[1].split("pull_request:", 1)[0]
+        self.assertIn('"security/**"', push)
 
 
 if __name__ == "__main__":
