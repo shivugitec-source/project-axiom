@@ -9,6 +9,7 @@ SITE = ROOT / "control-center"
 INDEX = SITE / "index.html"
 SCRIPT = SITE / "app.js"
 STYLES = SITE / "styles.css"
+WORKFLOW = ROOT / ".github" / "workflows" / "backend-ci.yml"
 
 
 class DashboardMarkupParser(HTMLParser):
@@ -92,6 +93,10 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("required?.contexts ?? required?.checks?.map(check => check.context) ?? []", self.javascript)
         self.assertEqual(1, self.javascript.count('if(mainBranch.status==="fulfilled") {'))
         self.assertIn(".protection-state.warning", self.css)
+
+    def test_ruleset_renderer_runtime_tests_are_part_of_backend_ci(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("node --test control-center/tests/*.test.cjs", workflow)
 
     def test_ruleset_inventory_is_separate_from_branch_protection(self):
         self.assertIn('github("rulesets?per_page=100")', self.javascript)
