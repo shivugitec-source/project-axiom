@@ -1,6 +1,7 @@
 """Guardrails for the privileged workflow_run incident dispatcher."""
 
 from pathlib import Path
+import re
 import unittest
 
 
@@ -120,6 +121,20 @@ class CiFailureDispatchTests(unittest.TestCase):
             argument = workflow_argument_names.get(field, field)
             self.assertIn(f"--arg {argument}", self.workflow)
         self.assertIn("pull_request_number:$pr_number", self.workflow)
+
+    def test_run_url_schema_is_limited_to_github_actions_run_urls(self):
+        import json
+
+        schema = json.loads((ROOT / "docs" / "ci-failure-event.schema.json").read_text(encoding="utf-8"))
+        pattern = schema["properties"]["run_url"]["pattern"]
+        self.assertRegex("https://github.com/owner/repo/actions/runs/123456", pattern)
+        for invalid in (
+            "http://github.com/owner/repo/actions/runs/123456",
+            "https://evil.example/owner/repo/actions/runs/123456",
+            "https://github.com/owner/repo/actions/runs/not-a-number",
+            "https://github.com/owner/repo/actions/runs/123456?redirect=elsewhere",
+        ):
+            self.assertIsNone(re.fullmatch(pattern, invalid))
 
 
 if __name__ == "__main__":
