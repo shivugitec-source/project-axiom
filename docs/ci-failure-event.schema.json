@@ -56,7 +56,8 @@
     },
     "run_url": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[0-9]+$"
     },
     "actor": {
       "type": "string",
