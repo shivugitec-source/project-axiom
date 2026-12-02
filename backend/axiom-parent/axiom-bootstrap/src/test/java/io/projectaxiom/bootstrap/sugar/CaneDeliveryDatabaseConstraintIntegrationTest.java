@@ -20,10 +20,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.postgresql.util.PSQLException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
@@ -56,11 +58,14 @@ class CaneDeliveryDatabaseConstraintIntegrationTest {
                 tenant.id(), mill.id(), "WB_DB_CHECK_" + suffix, "Database Constraint Weighbridge");
 
         assertRejectedInsert(tenant.id(), mill.id(), supplier.id(), weighbridge.id(),
-                "KA-23-DB-0001", new BigDecimal("-1"), BigDecimal.ZERO);
+                "KA-23-DB-0001", new BigDecimal("-1"), BigDecimal.ZERO,
+                "ck_cane_delivery_gross_nonnegative");
         assertRejectedInsert(tenant.id(), mill.id(), supplier.id(), weighbridge.id(),
-                "KA-23-DB-0002", new BigDecimal("100"), new BigDecimal("101"));
+                "KA-23-DB-0002", new BigDecimal("100"), new BigDecimal("101"),
+                "ck_cane_delivery_tare_not_above_gross");
         assertRejectedInsert(tenant.id(), mill.id(), supplier.id(), weighbridge.id(),
-                "   ", new BigDecimal("100"), new BigDecimal("10"));
+                "   ", new BigDecimal("100"), new BigDecimal("10"),
+                "ck_cane_delivery_vehicle_nonblank");
     }
 
     private void assertRejectedInsert(
@@ -70,7 +75,8 @@ class CaneDeliveryDatabaseConstraintIntegrationTest {
             UUID weighbridgeId,
             String registration,
             BigDecimal gross,
-            BigDecimal tare) {
+            BigDecimal tare,
+            String expectedConstraint) {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         assertThatThrownBy(() -> transaction.execute(status -> {
             jdbc.queryForObject("SELECT set_config('axiom.tenant_id', ?, true)",
@@ -83,6 +89,16 @@ class CaneDeliveryDatabaseConstraintIntegrationTest {
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, UUID.randomUUID(), tenantId, millId, supplierId, weighbridgeId,
                     registration, gross, tare, Timestamp.from(Instant.parse("2026-12-02T00:00:00Z")));
-        })).isInstanceOf(DataAccessException.class);
+        })).satisfies(failure -> {
+            Throwable cause = failure;
+            while (cause.getCause() != null && cause.getCause() != cause) {
+                cause = cause.getCause();
+            }
+            assertThat(cause).isInstanceOf(PSQLException.class);
+            PSQLException postgresFailure = (PSQLException) cause;
+            assertThat(postgresFailure.getSQLState()).isEqualTo("23514");
+            assertThat(postgresFailure.getServerErrorMessage()).isNotNull();
+            assertThat(postgresFailure.getServerErrorMessage().getConstraint()).isEqualTo(expectedConstraint);
+        });
     }
 }
