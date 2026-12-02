@@ -161,8 +161,16 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("} finally {", self.javascript)
         self.assertIn("refreshInFlight = false;", self.javascript)
 
+    def test_dashboard_polling_stays_within_public_unauthenticated_rate_budget(self):
+        interval = re.search(r"setInterval\(refresh, (\d+)\);", self.javascript)
+        self.assertIsNotNone(interval)
+        calls_per_refresh = len(re.findall(r'\bgithub\("', self.javascript))
+        self.assertEqual(7, calls_per_refresh)
+        polls_per_hour = 3_600_000 // int(interval.group(1))
+        self.assertLessEqual(calls_per_refresh * polls_per_hour, 60)
+
     def test_dashboard_refresh_timer_is_valid_source(self):
-        self.assertIn("setInterval(refresh, 300000);", self.javascript)
+        self.assertIn("setInterval(refresh, 900000);", self.javascript)
         self.assertNotIn(r"\\nsetInterval", self.javascript)
 
     def test_stylesheet_has_mobile_layout_rules(self):
