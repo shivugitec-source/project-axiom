@@ -107,6 +107,7 @@ test("coalesces overlapping dashboard refreshes into one GitHub request batch", 
   let calls = 0;
   const fetchImpl = async (url) => {
     calls += 1;
+    const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
     const payloads = {
       "commits?per_page=5": [],
       "actions/runs?per_page=8": { workflow_runs: [] },
@@ -116,8 +117,8 @@ test("coalesces overlapping dashboard refreshes into one GitHub request batch", 
       "branches/main": { protected: false },
       "rulesets?per_page=100": [],
     };
-    assert.ok(Object.hasOwn(payloads, url), `unexpected GitHub request: ${url}`);
-    return { ok: true, json: async () => payloads[url] };
+    assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
+    return { ok: true, json: async () => payloads[requestPath] };
   };
   const { context, elements } = createDashboardHarness(fetchImpl);
 
