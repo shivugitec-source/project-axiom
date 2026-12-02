@@ -93,6 +93,19 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertEqual(1, self.javascript.count('if(mainBranch.status==="fulfilled") {'))
         self.assertIn(".protection-state.warning", self.css)
 
+    def test_ruleset_inventory_is_separate_from_branch_protection(self):
+        self.assertIn('github("rulesets?per_page=100")', self.javascript)
+        self.assertIn('id="ruleset-status"', self.html)
+        self.assertIn('id="ruleset-list"', self.html)
+        self.assertIn("function renderRulesetInventory(result)", self.javascript)
+        self.assertIn('status.textContent = "Unavailable";', self.javascript)
+        self.assertIn("Array.isArray(result.value)", self.javascript)
+        self.assertIn("esc(rule.name ||", self.javascript)
+        self.assertIn("esc(rule.target ||", self.javascript)
+        self.assertIn("esc(rule.enforcement ||", self.javascript)
+        self.assertIn("not proof of main-branch applicability", self.html)
+        self.assertIn("This inventory does not evaluate which rulesets apply to main.", self.html)
+
     def test_external_links_open_safely(self):
         for link in self.parser.external_blank_links:
             rel = set(link.get("rel", "").split())

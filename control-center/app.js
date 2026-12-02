@@ -56,6 +56,25 @@ function runLabel(run){return run.conclusion || run.status || "unknown";}
 function latestBackendRun(runs){
   return runs.find(run => run.name === "Backend CI") || null;
 }
+function renderRulesetInventory(result) {
+  const status = $("ruleset-status");
+  const list = $("ruleset-list");
+  if (result.status !== "fulfilled") {
+    status.textContent = "Unavailable";
+    list.textContent = result.reason?.message || "GitHub ruleset inventory could not be loaded.";
+    return;
+  }
+  if (!Array.isArray(result.value)) {
+    status.textContent = "Unavailable";
+    list.textContent = "GitHub returned an unexpected ruleset response.";
+    return;
+  }
+  const rulesets = result.value;
+  status.textContent = `${rulesets.length} visible ruleset(s)`;
+  list.innerHTML = rulesets.length
+    ? rulesets.map(rule => `<div class="activity-item"><b>${esc(rule.name || "Unnamed ruleset")}</b><div class="activity-meta"><span>Target: ${esc(rule.target || "unspecified")}</span><span>Enforcement: ${esc(rule.enforcement || "unspecified")}</span><span>${esc(rule.rules?.length ?? 0)} rule(s)</span></div></div>`).join("")
+    : '<p class="section-copy">The public API returned no repository rulesets.</p>';
+}
 let refreshInFlight = false;
 async function refresh(){
   if (refreshInFlight) return;
@@ -68,9 +87,10 @@ async function refresh(){
     github("actions/workflows/backend-ci.yml/runs?branch=main&per_page=1"),
     github("pulls?state=open&per_page=10"),
     github(""),
-    github("branches/main")
+    github("branches/main"),
+    github("rulesets?per_page=100")
   ]);
-  const [commits,runs,backendRuns,pulls,repo,mainBranch] = results;
+  const [commits,runs,backendRuns,pulls,repo,mainBranch,rulesets] = results;
   if(repo.status==="fulfilled"){
     const branch=repo.value.default_branch||"main";
     const latestMainCommit=commits.status==="fulfilled"?commits.value[0]:null;
@@ -94,6 +114,7 @@ async function refresh(){
     $("branch-protection-detail").textContent = mainBranch.reason.message;
     $("branch-protection-status").className = "protection-state";
   }
+  renderRulesetInventory(rulesets);
   if(runs.status==="fulfilled"){
     const list=runs.value.workflow_runs||[],backendList=backendRuns.status==="fulfilled"?(backendRuns.value.workflow_runs||[]):[],latest=latestBackendRun(backendList);
     $("ci-status").textContent=backendRuns.status==="fulfilled"?(latest?runLabel(latest):"No Backend CI runs"):"Unavailable";
