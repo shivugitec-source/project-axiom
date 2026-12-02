@@ -537,3 +537,10 @@
 - Added an additive Flyway migration that removes UPDATE and DELETE privileges from axiom_app on axiom.cane_delivery_weighment; runtime SELECT and INSERT remain available.
 - Added PostgreSQL integration coverage for the exact runtime privilege boundary and for rejected direct UPDATE/DELETE attempts, confirming the original captured record remains unchanged.
 - This enforces the existing immutable weighment-record scope. No correction, reversal, acceptance, ticket-identity, pricing, quality, recovery, settlement or payment policy is introduced.
+
+
+### Control Center — unavailable branch-protection API regression (merged)
+- PR [#114](https://github.com/shivugitec-source/project-axiom/pull/114) merged on 2026-12-02 as `667e681344685723c14aabd84529488fdf991430`. Exact tested PR head: `c5de3f6232a93839927dfcee870fb956a0d771e1`.
+- Added a regression assertion proving a failed GitHub `branches/main` API request is rendered as `Unavailable`, never as the affirmative `Not protected` state. No production UI code, repository settings, credentials or infrastructure changed.
+- Historical exact-head runs #756 (push, run `46896399842`) and #757 (PR, run `46896408604`) both passed on the corrective SHA. The preceding test commit `a2cb4ae28ed5693bb4c780828cba9a0d3fa8ce1d` had failed both gates because its regular expression required whitespace after `if`, while the valid production JavaScript used `if(mainBranch.status...`. Corrective commit `c5de3f6232a93839927dfcee870fb956a0d771e1` replaced that brittle regex with assertions for the fulfilled response, unavailable fallback and displayed error; no production behavior or assertion was weakened.
+- Post-merge main Backend CI #758 (run `46914229237`, job `143577632853`) passed on the exact merge SHA `667e681344685723c14aabd84529488fdf991430`. All 33 reported steps succeeded, including Java 21, PostgreSQL 17.12, immutable Flyway verification, modular-monolith boundaries, isolated migrator artifact execution, idempotency and runtime-credentials-only backend verification.
