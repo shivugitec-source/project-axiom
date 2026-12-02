@@ -117,9 +117,11 @@ class ControlCenterAssetTests(unittest.TestCase):
         for field in (
             "run.html_url", "run.name", "run.head_branch",
             "pr.html_url", "pr.title", "commit.html_url",
-            "rule.name", "rule.target", "rule.enforcement",
         ):
             self.assertIn(f"esc({field})", self.javascript)
+        self.assertIn('esc(rule.name || "Unnamed ruleset")', self.javascript)
+        self.assertIn('esc(rule.target || "unspecified")', self.javascript)
+        self.assertIn('esc(rule.enforcement || "unspecified")', self.javascript)
         # The dashboard intentionally displays a shortened commit SHA, but
         # still HTML-escapes that derived value before interpolation.
         self.assertIn("esc(shortSha(run.head_sha))", self.javascript)
