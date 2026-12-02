@@ -32,10 +32,12 @@ repository secret**:
 - `AXIOM_AGENT_WEBHOOK_TOKEN`: high-entropy bearer token shared with that
   receiver.
 
-Both must be configured together. If either is missing, the dispatch workflow
-fails visibly; it does not report that an agent was awakened. The workflow
-failure is visible in GitHub Actions and can be delivered through the user's
-GitHub Actions notification preferences.
+Configure both secrets together. The workflow distinguishes two states:
+
+- **Both secrets absent:** it emits a warning and exits successfully without making an HTTP request. This is an intentional unconfigured state; it does not report that an agent was awakened.
+- **Only one secret present:** it fails closed before making an HTTP request, because partial configuration is an error.
+
+After configuring both secrets, use the manual receiver smoke test below to verify reachability and authentication.
 
 ## Receiver contract
 
