@@ -162,9 +162,9 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("refreshInFlight = false;", self.javascript)
 
     def test_dashboard_polling_stays_within_public_unauthenticated_rate_budget(self):
-        interval = re.search(r"setInterval\\(refresh, (\\d+)\\);", self.javascript)
+        interval = re.search(r"setInterval\(refresh, (\d+)\);", self.javascript)
         self.assertIsNotNone(interval)
-        calls_per_refresh = len(re.findall(r'\\bgithub\\("', self.javascript))
+        calls_per_refresh = len(re.findall(r'\bgithub\("', self.javascript))
         self.assertEqual(7, calls_per_refresh)
         polls_per_hour = 3_600_000 // int(interval.group(1))
         self.assertLessEqual(calls_per_refresh * polls_per_hour, 60)
