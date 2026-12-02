@@ -86,8 +86,8 @@ async function refresh(){
     $("branch-protection-detail").textContent = branch.protected
       ? (contexts.length
           ? `Required checks: ${contexts.join(", ")}`
-          : "Protection is enabled; required status checks were not reported. Repository rulesets are not evaluated here.")
-      : "No branch protection is reported by this API. Repository rulesets are not evaluated here.";
+          : "Protection is enabled; required status checks were not reported.")
+      : "Required checks are not enforced on main.";
     $("branch-protection-status").className = branch.protected ? "protection-state good" : "protection-state warning";
   } else {
     $("branch-protection-status").textContent = "Unavailable";
