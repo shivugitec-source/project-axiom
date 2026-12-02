@@ -2,7 +2,7 @@ name: Backend CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [main, "development/**", "fix/**", "feature/**", "engineering/**", "docs/**", "test/**", "security/**", "feat/**"]
   pull_request:
     branches: [main]
 
