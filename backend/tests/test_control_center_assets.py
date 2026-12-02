@@ -140,5 +140,20 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("@media(max-width:720px)", self.css)
 
 
+    def test_branch_protection_api_failure_is_reported_as_unavailable(self):
+        # A failed GitHub branch API request must never be rendered as an
+        # affirmative "Not protected" result; that state requires a response.
+        self.assertRegex(
+            self.javascript,
+            re.compile(
+                r'if \(mainBranch\.status==="fulfilled"\) \{.*?'
+                r'\} else \{\s*'
+                r'\$\("branch-protection-status"\)\.textContent = "Unavailable";\s*'
+                r'\$\("branch-protection-detail"\)\.textContent = mainBranch\.reason\.message;',
+                re.DOTALL,
+            ),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
