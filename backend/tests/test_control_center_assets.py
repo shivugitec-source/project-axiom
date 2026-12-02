@@ -117,6 +117,7 @@ class ControlCenterAssetTests(unittest.TestCase):
         for field in (
             "run.html_url", "run.name", "run.head_branch",
             "pr.html_url", "pr.title", "commit.html_url",
+            "rule.name", "rule.target", "rule.enforcement",
         ):
             self.assertIn(f"esc({field})", self.javascript)
         # The dashboard intentionally displays a shortened commit SHA, but
