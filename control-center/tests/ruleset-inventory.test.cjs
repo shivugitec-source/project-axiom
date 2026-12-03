@@ -210,5 +210,5 @@ test("preserves legitimate empty workflow-run arrays as empty results", async ()
 
   assert.equal(elements.get("ci-status").textContent, "No Backend CI runs");
   assert.equal(elements.get("ci-detail").textContent, "No Backend CI runs found");
-  assert.equal(elements.get("workflow-list").textContent, "No workflow runs available.");
+  assert.equal(elements.get("workflow-list").innerHTML, '<p class="section-copy">No workflow runs available.</p>');
 });
