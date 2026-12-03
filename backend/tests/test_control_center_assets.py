@@ -78,7 +78,7 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("const list = workflowRuns(runs)", self.javascript)
         self.assertIn('backendRuns.status === "rejected"', self.javascript)
         self.assertIn('GitHub returned an unexpected workflow response.', self.javascript)
-        self.assertIn('latest=latestBackendRun(backendList)', self.javascript)
+        self.assertIn("const latest = backendList ? latestBackendRun(backendList) : null;", self.javascript)
         self.assertIn('github("actions/runs?per_page=8")', self.javascript)
         self.assertIn("LATEST MAIN BACKEND CI", self.html)
         self.assertIn("shortSha(latest.head_sha)", self.javascript)
