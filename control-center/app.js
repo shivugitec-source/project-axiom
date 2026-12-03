@@ -56,6 +56,22 @@ function runLabel(run){return run.conclusion || run.status || "unknown";}
 function latestBackendRun(runs){
   return runs.find(run => run.name === "Backend CI") || null;
 }
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function isCommitRecord(value) {
+  return isRecord(value) && typeof value.sha === "string"
+    && isRecord(value.commit);
+}
+function isWorkflowRunRecord(value) {
+  return isRecord(value) && typeof value.name === "string"
+    && typeof value.status === "string" && typeof value.head_branch === "string"
+    && typeof value.head_sha === "string" && Number.isInteger(value.run_number);
+}
+function isPullRequestRecord(value) {
+  return isRecord(value) && Number.isInteger(value.number)
+    && typeof value.title === "string" && typeof value.html_url === "string";
+}
 function renderRulesetInventory(result) {
   const status = $("ruleset-status");
   const list = $("ruleset-list");
@@ -154,8 +170,10 @@ async function refresh(){
     $("branch-protection-status").className = "protection-state";
   }
   renderRulesetInventory(rulesets);
-  const workflowRuns = result => result.status === "fulfilled"
-    && Array.isArray(result.value?.workflow_runs) ? result.value.workflow_runs : null;
+  const workflowRuns = result => {
+    if (result.status !== "fulfilled" || !Array.isArray(result.value?.workflow_runs)) return null;
+    return result.value.workflow_runs.every(isWorkflowRunRecord) ? result.value.workflow_runs : null;
+  };
   const list = workflowRuns(runs);
   const backendList = workflowRuns(backendRuns);
   const latest = backendList ? latestBackendRun(backendList) : null;
@@ -176,7 +194,7 @@ async function refresh(){
       ? "Could not load workflow data."
       : "GitHub returned an unexpected workflow response.";
   }
-  if(pulls.status==="fulfilled" && Array.isArray(pulls.value)){
+  if(pulls.status==="fulfilled" && Array.isArray(pulls.value) && pulls.value.every(isPullRequestRecord)){
     const list=pulls.value;$("open-pr-count").textContent=list.length;
     $("pr-list").innerHTML=list.length?list.map(pr=>`<div class="activity-item"><a href="${esc(pr.html_url)}" target="_blank" rel="noreferrer">#${esc(pr.number)} · ${esc(pr.title)} ↗</a><div class="activity-meta"><span>${esc(pr.user?.login||"unknown")}</span><span>Updated ${esc(date(pr.updated_at))}</span></div></div>`).join(""):'<p class="section-copy">No open pull requests.</p>';
     // Control Center prefixes take precedence for cross-domain branches such as feature/control-center-sugar-delivery-status.
@@ -194,7 +212,7 @@ async function refresh(){
     $("pr-list").textContent=message;
     $("workstream-list").textContent=message;
   }
-  if(commits.status==="fulfilled" && Array.isArray(commits.value)){
+  if(commits.status==="fulfilled" && Array.isArray(commits.value) && commits.value.every(isCommitRecord)){
     const list=commits.value;
     $("commit-list").innerHTML=list.map(commit=>`<div class="activity-item"><a href="${esc(commit.html_url)}" target="_blank" rel="noreferrer">${esc(commit.commit?.message?.split("\n")[0]||"Commit")} ↗</a><div class="activity-meta"><span>${esc(shortSha(commit.sha))}</span><span>${esc(date(commit.commit?.author?.date))}</span></div></div>`).join("");
     if(list[0]) $("main-sha").textContent=shortSha(list[0].sha);
