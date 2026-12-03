@@ -123,6 +123,7 @@ async function refresh(){
   if(repositoryMetadataValid){
     const branch=repo.value.default_branch||"main";
     const latestMainCommit=commits.status==="fulfilled" && Array.isArray(commits.value)
+      && commits.value.every(isCommitRecord)
       ? commits.value[0]
       : null;
     $("main-sha").textContent=shortSha(latestMainCommit?.sha);
