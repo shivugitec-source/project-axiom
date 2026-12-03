@@ -142,3 +142,17 @@ test("coalesces overlapping dashboard refreshes into one GitHub request batch", 
   await context.refresh();
   assert.equal(calls, 14, "a later refresh should run after the first batch completes");
 });
+
+
+test("surfaces GitHub HTTP failures with status and request path", async () => {
+  const { context } = createDashboardHarness(async () => ({
+    ok: false,
+    status: 403,
+    json: async () => ({ message: "rate limit exceeded" }),
+  }));
+
+  await assert.rejects(
+    context.github("rulesets?per_page=100"),
+    /GitHub API 403 for rulesets\?per_page=100/,
+  );
+});
