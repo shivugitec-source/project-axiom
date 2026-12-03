@@ -247,3 +247,41 @@ test("reports malformed commit and pull-request collections as unavailable", asy
     }
   }
 });
+
+
+test("reports malformed repository and main-branch metadata as unavailable", async () => {
+  const basePayloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: [] },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": { protected: false },
+    "rulesets?per_page=100": [],
+  };
+  for (const [requestPath, malformed] of [
+    ["", null],
+    ["", []],
+    ["branches/main", null],
+    ["branches/main", { protected: "false" }],
+    ["branches/main", { protected: false, protection: [] }],
+  ]) {
+    const payloads = { ...basePayloads, [requestPath]: malformed };
+    const fetchImpl = async url => {
+      const path = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+      assert.ok(Object.prototype.hasOwnProperty.call(payloads, path), `unexpected GitHub request: ${url}`);
+      return { ok: true, json: async () => payloads[path] };
+    };
+    const { elements } = createDashboardHarness(fetchImpl);
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    if (requestPath === "") {
+      assert.equal(elements.get("main-sha").textContent, "Unavailable");
+      assert.equal(elements.get("main-updated").textContent, "GitHub returned an unexpected repository response.");
+    } else {
+      assert.equal(elements.get("branch-protection-status").textContent, "Unavailable");
+      assert.equal(elements.get("branch-protection-detail").textContent, "GitHub returned an unexpected branch-protection response.");
+      assert.equal(elements.get("branch-protection-status").className, "protection-state");
+    }
+  }
+});
