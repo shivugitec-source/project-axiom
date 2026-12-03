@@ -58,6 +58,16 @@ class IncidentWebhookUrlTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 MODULE.validate_webhook_url(value)
 
+    def test_rejects_ambiguous_noncanonical_ipv4_host_notation(self):
+        for value in (
+            "https://127.1/hook",
+            "https://0177.0.0.1/hook",
+            "https://2130706433/hook",
+            "https://0x7f000001/hook",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                MODULE.validate_webhook_url(value)
+
 
 if __name__ == "__main__":
     unittest.main()
