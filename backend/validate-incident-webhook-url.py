@@ -3,6 +3,7 @@
 
 import ipaddress
 import re
+import socket
 import sys
 from urllib.parse import urlsplit
 
@@ -18,6 +19,15 @@ def _validate_hostname(hostname: str) -> None:
         return
     except ValueError:
         pass
+    # Some resolvers accept legacy IPv4 forms such as 127.1, a single
+    # 32-bit integer, or hexadecimal notation. Reject those ambiguous forms
+    # instead of treating them as ordinary DNS names.
+    try:
+        socket.inet_aton(hostname)
+    except OSError:
+        pass
+    else:
+        raise ValueError("webhook URL hostname uses non-canonical IPv4 notation")
     try:
         ascii_hostname = hostname.encode("idna").decode("ascii")
     except UnicodeError as error:
