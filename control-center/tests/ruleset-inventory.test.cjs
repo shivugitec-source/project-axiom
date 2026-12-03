@@ -212,3 +212,38 @@ test("preserves legitimate empty workflow-run arrays as empty results", async ()
   assert.equal(elements.get("ci-detail").textContent, "No Backend CI runs found");
   assert.equal(elements.get("workflow-list").innerHTML, '<p class="section-copy">No workflow runs available.</p>');
 });
+
+
+test("reports malformed commit and pull-request collections as unavailable", async () => {
+  const basePayloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: [] },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": { protected: false },
+    "rulesets?per_page=100": [],
+  };
+  for (const [requestPath, malformed] of [
+    ["commits?per_page=5", { commits: {} }],
+    ["pulls?state=open&per_page=10", { pulls: {} }],
+  ]) {
+    const payloads = { ...basePayloads, [requestPath]: malformed };
+    const fetchImpl = async url => {
+      const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+      assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
+      return { ok: true, json: async () => payloads[requestPath] };
+    };
+    const { elements } = createDashboardHarness(fetchImpl);
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    if (requestPath.startsWith("commits?")) {
+      assert.equal(elements.get("main-sha").textContent, "Unavailable");
+      assert.equal(elements.get("commit-list").textContent, "GitHub returned an unexpected commit response.");
+    } else {
+      assert.equal(elements.get("open-pr-count").textContent, "Unavailable");
+      assert.equal(elements.get("pr-list").textContent, "GitHub returned an unexpected pull request response.");
+      assert.equal(elements.get("workstream-list").textContent, "GitHub returned an unexpected pull request response.");
+    }
+  }
+});
