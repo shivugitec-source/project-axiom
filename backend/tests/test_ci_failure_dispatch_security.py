@@ -65,9 +65,19 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
         ):
             self.assertIn(field, self.workflow)
 
-    def test_smoke_test_uses_a_non_repair_event(self):
-        self.assertIn('event_type="axiom.ci.failure.test"', self.workflow)
-        self.assertIn("must not enqueue a repair for axiom.ci.failure.test", self.workflow)
+    def test_unconfigured_smoke_test_fails_instead_of_reporting_success(self):
+        unconfigured = self.workflow.index(
+            'if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]'
+        )
+        smoke_guard = self.workflow.index(
+            'if [[ "${SMOKE_TEST}" == "true" ]]; then', unconfigured
+        )
+        skip_exit = self.workflow.index("exit 0", unconfigured)
+        self.assertLess(smoke_guard, skip_exit)
+        self.assertIn(
+            "Receiver smoke tests require both AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN",
+            self.workflow,
+        )
 
 
 if __name__ == "__main__":
