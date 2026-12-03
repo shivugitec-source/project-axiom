@@ -48,13 +48,13 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
 
     def test_incident_payload_preserves_exact_run_and_revision_identity(self):
         for argument in (
-            '--arg "run_id" "${RUN_ID}"',
-            '--arg "run_attempt" "${RUN_ATTEMPT}"',
-            '--arg "head_sha" "${HEAD_SHA}"',
-            '--arg "head_branch" "${HEAD_BRANCH}"',
-            '--arg "run_url" "${RUN_URL}"',
-            '--arg "actor" "${ACTOR}"',
-            '--arg "pr_number" "${PR_NUMBER:-}"',
+            '--arg run_id "${RUN_ID}"',
+            '--arg run_attempt "${RUN_ATTEMPT}"',
+            '--arg head_sha "${HEAD_SHA}"',
+            '--arg head_branch "${HEAD_BRANCH}"',
+            '--arg run_url "${RUN_URL}"',
+            '--arg actor "${ACTOR}"',
+            '--arg pr_number "${PR_NUMBER:-}"',
         ):
             self.assertIn(argument, self.workflow)
         for field in (
