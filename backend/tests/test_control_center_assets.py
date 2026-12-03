@@ -72,7 +72,7 @@ class ControlCenterAssetTests(unittest.TestCase):
 
     def test_latest_ci_metric_queries_backend_workflow_independently(self):
         self.assertIn('github("actions/workflows/backend-ci.yml/runs?branch=main&per_page=1")', self.javascript)
-        self.assertIn('const workflowRuns = result => result.status === "fulfilled"', self.javascript)
+        self.assertIn('if (result.status !== "fulfilled" || !Array.isArray(result.value?.workflow_runs)) return null;', self.javascript)
         self.assertIn("Array.isArray(result.value?.workflow_runs)", self.javascript)
         self.assertIn("const backendList = workflowRuns(backendRuns)", self.javascript)
         self.assertIn("const list = workflowRuns(runs)", self.javascript)
@@ -114,7 +114,7 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("function isPullRequestRecord(value)", self.javascript)
         self.assertIn("pulls.value.every(isPullRequestRecord)", self.javascript)
         self.assertIn("commits.value.every(isCommitRecord)", self.javascript)
-        self.assertIn("workflowRuns.every(isWorkflowRunRecord)", self.javascript)
+        self.assertIn("result.value.workflow_runs.every(isWorkflowRunRecord)", self.javascript)
 
     def test_ruleset_renderer_runtime_tests_are_part_of_backend_ci(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
