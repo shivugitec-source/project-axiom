@@ -187,3 +187,28 @@ test("reports malformed workflow-run payloads as unavailable instead of empty", 
     "GitHub returned an unexpected workflow response.",
   );
 });
+
+
+test("preserves legitimate empty workflow-run arrays as empty results", async () => {
+  const payloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: [] },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": { protected: false },
+    "rulesets?per_page=100": [],
+  };
+  const fetchImpl = async url => {
+    const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+    assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
+    return { ok: true, json: async () => payloads[requestPath] };
+  };
+  const { elements } = createDashboardHarness(fetchImpl);
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(elements.get("ci-status").textContent, "No Backend CI runs");
+  assert.equal(elements.get("ci-detail").textContent, "No Backend CI runs found");
+  assert.equal(elements.get("workflow-list").textContent, "No workflow runs available.");
+});
