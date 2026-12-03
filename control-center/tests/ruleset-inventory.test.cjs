@@ -156,3 +156,34 @@ test("surfaces GitHub HTTP failures with status and request path", async () => {
     /GitHub API 403 for rulesets\?per_page=100/,
   );
 });
+
+
+test("reports malformed workflow-run payloads as unavailable instead of empty", async () => {
+  const payloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: {} },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: {} },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": { protected: false },
+    "rulesets?per_page=100": [],
+  };
+  const fetchImpl = async url => {
+    const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+    assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
+    return { ok: true, json: async () => payloads[requestPath] };
+  };
+  const { context, elements } = createDashboardHarness(fetchImpl);
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(elements.get("ci-status").textContent, "Unavailable");
+  assert.equal(
+    elements.get("ci-detail").textContent,
+    "GitHub returned an unexpected workflow response.",
+  );
+  assert.equal(
+    elements.get("workflow-list").textContent,
+    "GitHub returned an unexpected workflow response.",
+  );
+});
