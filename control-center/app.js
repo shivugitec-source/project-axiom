@@ -59,18 +59,23 @@ function latestBackendRun(runs){
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+function isGitHubHtmlUrl(value) {
+  return typeof value === "string" && value.startsWith("https://github.com/")
+    && !/[\s\\\\]/.test(value);
+}
 function isCommitRecord(value) {
   return isRecord(value) && typeof value.sha === "string"
-    && isRecord(value.commit);
+    && isRecord(value.commit) && isGitHubHtmlUrl(value.html_url);
 }
 function isWorkflowRunRecord(value) {
   return isRecord(value) && typeof value.name === "string"
     && typeof value.status === "string" && typeof value.head_branch === "string"
-    && typeof value.head_sha === "string" && Number.isInteger(value.run_number);
+    && typeof value.head_sha === "string" && Number.isInteger(value.run_number)
+    && isGitHubHtmlUrl(value.html_url);
 }
 function isPullRequestRecord(value) {
   return isRecord(value) && Number.isInteger(value.number)
-    && typeof value.title === "string" && typeof value.html_url === "string";
+    && typeof value.title === "string" && isGitHubHtmlUrl(value.html_url);
 }
 function renderRulesetInventory(result) {
   const status = $("ruleset-status");
