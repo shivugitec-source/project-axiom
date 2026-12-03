@@ -6,7 +6,7 @@ const { test } = require("node:test");
 
 const appSource = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
 
-function createDashboardHarness() {
+function createDashboardHarness(fetchImpl = () => new Promise(() => {})) {
   const elements = new Map();
   const document = {
     getElementById(id) {
@@ -28,7 +28,7 @@ function createDashboardHarness() {
   };
   const context = vm.createContext({
     document,
-    fetch: () => new Promise(() => {}),
+    fetch: fetchImpl,
     history: { replaceState() {} },
     setInterval() {},
   });
@@ -100,4 +100,45 @@ test("renders an empty successful ruleset inventory distinctly from unavailable"
   context.renderRulesetInventory({ status: "fulfilled", value: [] });
   assert.equal(elements.get("ruleset-status").textContent, "0 visible ruleset(s)");
   assert.match(elements.get("ruleset-list").innerHTML, /no repository rulesets/i);
+});
+
+
+test("coalesces overlapping dashboard refreshes into one GitHub request batch", async () => {
+  let calls = 0;
+  let released = false;
+  const pending = [];
+  const payloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: [] },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": { protected: false },
+    "rulesets?per_page=100": [],
+  };
+  const fetchImpl = (url) => {
+    calls += 1;
+    const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+    assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
+    const response = { ok: true, json: async () => payloads[requestPath] };
+    if (released) return Promise.resolve(response);
+    return new Promise(resolve => pending.push(() => resolve(response)));
+  };
+  const { context, elements } = createDashboardHarness(fetchImpl);
+
+  // app.js starts one refresh during initialization; coalesce explicit calls with it.
+  await context.refresh();
+  await context.refresh();
+  assert.equal(calls, 7, "overlapping refreshes must share the startup seven-request batch");
+  assert.equal(elements.get("refresh").disabled, true, "the refresh control stays disabled while requests are pending");
+
+  released = true;
+  pending.forEach(resolve => resolve());
+  // The startup refresh is intentionally not exposed by the harness. Let its
+  // Promise.allSettled continuation and finally block complete before asserting.
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(elements.get("refresh").disabled, false, "the refresh control is restored after completion");
+
+  await context.refresh();
+  assert.equal(calls, 14, "a later refresh should run after the first batch completes");
 });
