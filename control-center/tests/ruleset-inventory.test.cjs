@@ -246,8 +246,16 @@ test("reports null and malformed members inside repository collections as unavai
       assert.equal(elements.get("main-sha").textContent, "Unavailable");
       assert.equal(elements.get("commit-list").textContent, "GitHub returned an unexpected commit response.");
     } else if (requestPath.startsWith("actions/")) {
-      assert.equal(elements.get("ci-status").textContent, "Unavailable");
-      assert.equal(elements.get("workflow-list").textContent, "GitHub returned an unexpected workflow response.");
+      assert.equal(
+        elements.get(requestPath.includes("backend-ci.yml") ? "ci-status" : "workflow-list").textContent,
+        requestPath.includes("backend-ci.yml") ? "Unavailable" : "GitHub returned an unexpected workflow response.",
+      );
+      if (requestPath.includes("backend-ci.yml")) {
+        assert.equal(elements.get("ci-detail").textContent, "GitHub returned an unexpected workflow response.");
+      } else {
+        assert.equal(elements.get("ci-status").textContent, "No Backend CI runs");
+        assert.equal(elements.get("workflow-list").textContent, "GitHub returned an unexpected workflow response.");
+      }
     } else {
       assert.equal(elements.get("open-pr-count").textContent, "Unavailable");
       assert.equal(elements.get("pr-list").textContent, "GitHub returned an unexpected pull request response.");
