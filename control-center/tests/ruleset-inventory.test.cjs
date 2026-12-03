@@ -105,26 +105,36 @@ test("renders an empty successful ruleset inventory distinctly from unavailable"
 
 test("coalesces overlapping dashboard refreshes into one GitHub request batch", async () => {
   let calls = 0;
-  const fetchImpl = async (url) => {
+  let released = false;
+  const pending = [];
+  const payloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: [] },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": { protected: false },
+    "rulesets?per_page=100": [],
+  };
+  const fetchImpl = (url) => {
     calls += 1;
     const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
-    const payloads = {
-      "commits?per_page=5": [],
-      "actions/runs?per_page=8": { workflow_runs: [] },
-      "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
-      "pulls?state=open&per_page=10": [],
-      "": { default_branch: "main" },
-      "branches/main": { protected: false },
-      "rulesets?per_page=100": [],
-    };
     assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
-    return { ok: true, json: async () => payloads[requestPath] };
+    const response = { ok: true, json: async () => payloads[requestPath] };
+    if (released) return Promise.resolve(response);
+    return new Promise(resolve => pending.push(() => resolve(response)));
   };
   const { context, elements } = createDashboardHarness(fetchImpl);
 
-  await Promise.all([context.refresh(), context.refresh()]);
-  assert.equal(calls, 7, "only one seven-request batch should run");
-  assert.equal(elements.get("refresh").disabled, false);
+  const firstRefresh = context.refresh();
+  await context.refresh();
+  assert.equal(calls, 7, "overlapping refreshes must share one seven-request batch");
+  assert.equal(elements.get("refresh").disabled, true, "the refresh control stays disabled while requests are pending");
+
+  released = true;
+  pending.forEach(resolve => resolve());
+  await firstRefresh;
+  assert.equal(elements.get("refresh").disabled, false, "the refresh control is restored after completion");
 
   await context.refresh();
   assert.equal(calls, 14, "a later refresh should run after the first batch completes");
