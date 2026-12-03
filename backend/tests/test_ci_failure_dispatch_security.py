@@ -47,12 +47,23 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
         self.assertIn("--max-time 20", self.workflow)
 
     def test_incident_payload_preserves_exact_run_and_revision_identity(self):
-        for field in (
-            "event_type", "repository", "workflow", "run_id", "run_attempt",
-            "head_sha", "head_branch", "event_name", "run_url", "actor",
-            "pull_request_number",
+        for argument in (
+            '--arg "run_id" "${RUN_ID}"',
+            '--arg "run_attempt" "${RUN_ATTEMPT}"',
+            '--arg "head_sha" "${HEAD_SHA}"',
+            '--arg "head_branch" "${HEAD_BRANCH}"',
+            '--arg "run_url" "${RUN_URL}"',
+            '--arg "actor" "${ACTOR}"',
+            '--arg "pr_number" "${PR_NUMBER:-}"',
         ):
-            self.assertIn(f"${field}", self.workflow)
+            self.assertIn(argument, self.workflow)
+        for field in (
+            "event_type:$event", "repository:$repository", "workflow:$workflow",
+            "run_id:$run_id", "run_attempt:$run_attempt", "head_sha:$head_sha",
+            "head_branch:$head_branch", "run_url:$run_url", "actor:$actor",
+            "pull_request_number:$pr_number",
+        ):
+            self.assertIn(field, self.workflow)
 
     def test_smoke_test_uses_a_non_repair_event(self):
         self.assertIn('event_type="axiom.ci.failure.test"', self.workflow)
