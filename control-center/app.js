@@ -101,14 +101,29 @@ async function refresh(){
     github("rulesets?per_page=100")
   ]);
   const [commits,runs,backendRuns,pulls,repo,mainBranch,rulesets] = results;
-  if(repo.status==="fulfilled"){
+  const repositoryMetadataValid = repo.status==="fulfilled"
+    && repo.value !== null && typeof repo.value === "object" && !Array.isArray(repo.value)
+    && (repo.value.default_branch == null || typeof repo.value.default_branch === "string");
+  if(repositoryMetadataValid){
     const branch=repo.value.default_branch||"main";
-    const latestMainCommit=commits.status==="fulfilled"?commits.value[0]:null;
+    const latestMainCommit=commits.status==="fulfilled" && Array.isArray(commits.value)
+      ? commits.value[0]
+      : null;
     $("main-sha").textContent=shortSha(latestMainCommit?.sha);
     const mainCommitDate=latestMainCommit?.commit?.committer?.date||latestMainCommit?.commit?.author?.date;
     $("main-updated").textContent=`Default branch: ${branch} · ${mainCommitDate?date(mainCommitDate):"commit date unavailable"}`;
-  } else {$("main-sha").textContent="Unavailable";$("main-updated").textContent=repo.reason.message;}
-  if(mainBranch.status==="fulfilled") {
+  } else {
+    $("main-sha").textContent="Unavailable";
+    $("main-updated").textContent=repo.status==="rejected"
+      ? repo.reason.message
+      : "GitHub returned an unexpected repository response.";
+  }
+  const branchMetadataValid = mainBranch.status==="fulfilled"
+    && mainBranch.value !== null && typeof mainBranch.value === "object" && !Array.isArray(mainBranch.value)
+    && typeof mainBranch.value.protected === "boolean"
+    && (mainBranch.value.protection == null
+      || (typeof mainBranch.value.protection === "object" && !Array.isArray(mainBranch.value.protection)));
+  if(branchMetadataValid) {
     const branch = mainBranch.value;
     const required = branch.protection?.required_status_checks;
     const contexts = required?.contexts ?? required?.checks?.map(check => check.context) ?? [];
@@ -121,7 +136,9 @@ async function refresh(){
     $("branch-protection-status").className = branch.protected ? "protection-state good" : "protection-state warning";
   } else {
     $("branch-protection-status").textContent = "Unavailable";
-    $("branch-protection-detail").textContent = mainBranch.reason.message;
+    $("branch-protection-detail").textContent = mainBranch.status==="rejected"
+      ? mainBranch.reason.message
+      : "GitHub returned an unexpected branch-protection response.";
     $("branch-protection-status").className = "protection-state";
   }
   renderRulesetInventory(rulesets);

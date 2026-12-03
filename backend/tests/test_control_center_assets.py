@@ -96,7 +96,9 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("Repository rulesets are not evaluated here.", self.javascript)
         self.assertIn("branch.protection?.required_status_checks", self.javascript)
         self.assertIn("required?.contexts ?? required?.checks?.map(check => check.context) ?? []", self.javascript)
-        self.assertEqual(1, self.javascript.count('if(mainBranch.status==="fulfilled") {'))
+        self.assertIn("const branchMetadataValid = mainBranch.status===\"fulfilled\"", self.javascript)
+        self.assertIn("typeof mainBranch.value.protected === \"boolean\"", self.javascript)
+        self.assertIn("if(branchMetadataValid) {", self.javascript)
         self.assertIn(".protection-state.warning", self.css)
 
     def test_ruleset_renderer_runtime_tests_are_part_of_backend_ci(self):
@@ -185,9 +187,11 @@ class ControlCenterAssetTests(unittest.TestCase):
     def test_branch_protection_api_failure_is_reported_as_unavailable(self):
         # A failed GitHub branch API request must never be rendered as an
         # affirmative "Not protected" result; that state requires a response.
-        self.assertIn('if(mainBranch.status==="fulfilled") {', self.javascript)
-        self.assertIn('} else {\n    $("branch-protection-status").textContent = "Unavailable";', self.javascript)
-        self.assertIn('$("branch-protection-detail").textContent = mainBranch.reason.message;', self.javascript)
+        self.assertIn("const branchMetadataValid = mainBranch.status===\"fulfilled\"", self.javascript)
+        self.assertIn("if(branchMetadataValid) {", self.javascript)
+        self.assertIn('$("branch-protection-status").textContent = "Unavailable";', self.javascript)
+        self.assertIn("GitHub returned an unexpected branch-protection response.", self.javascript)
+        self.assertIn("mainBranch.status===\"rejected\"", self.javascript)
         self.assertIn('branch.protected ? "Protected" : "Not protected"', self.javascript)
 
 
