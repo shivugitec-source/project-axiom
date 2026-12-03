@@ -106,7 +106,9 @@ async function refresh(){
     && (repo.value.default_branch == null || typeof repo.value.default_branch === "string");
   if(repositoryMetadataValid){
     const branch=repo.value.default_branch||"main";
-    const latestMainCommit=commits.status==="fulfilled"?commits.value[0]:null;
+    const latestMainCommit=commits.status==="fulfilled" && Array.isArray(commits.value)
+      ? commits.value[0]
+      : null;
     $("main-sha").textContent=shortSha(latestMainCommit?.sha);
     const mainCommitDate=latestMainCommit?.commit?.committer?.date||latestMainCommit?.commit?.author?.date;
     $("main-updated").textContent=`Default branch: ${branch} · ${mainCommitDate?date(mainCommitDate):"commit date unavailable"}`;

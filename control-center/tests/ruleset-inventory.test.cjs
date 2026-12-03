@@ -262,6 +262,8 @@ test("reports malformed repository and main-branch metadata as unavailable", asy
   for (const [requestPath, malformed] of [
     ["", null],
     ["", []],
+    ["commits?per_page=5", null],
+    ["commits?per_page=5", {}],
     ["branches/main", null],
     ["branches/main", { protected: "false" }],
     ["branches/main", { protected: false, protection: [] }],
@@ -278,6 +280,9 @@ test("reports malformed repository and main-branch metadata as unavailable", asy
     if (requestPath === "") {
       assert.equal(elements.get("main-sha").textContent, "Unavailable");
       assert.equal(elements.get("main-updated").textContent, "GitHub returned an unexpected repository response.");
+    } else if (requestPath.startsWith("commits?")) {
+      assert.equal(elements.get("main-sha").textContent, "Unavailable");
+      assert.equal(elements.get("commit-list").textContent, "GitHub returned an unexpected commit response.");
     } else {
       assert.equal(elements.get("branch-protection-status").textContent, "Unavailable");
       assert.equal(elements.get("branch-protection-detail").textContent, "GitHub returned an unexpected branch-protection response.");
