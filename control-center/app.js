@@ -118,11 +118,23 @@ async function refresh(){
       ? repo.reason.message
       : "GitHub returned an unexpected repository response.";
   }
+  const branchProtection = mainBranch.status === "fulfilled"
+    && mainBranch.value !== null && typeof mainBranch.value === "object" && !Array.isArray(mainBranch.value)
+    ? mainBranch.value.protection
+    : null;
+  const requiredChecks = branchProtection?.required_status_checks;
+  const requiredContextsValid = requiredChecks == null
+    || (requiredChecks !== null && typeof requiredChecks === "object" && !Array.isArray(requiredChecks)
+      && (requiredChecks.contexts == null || Array.isArray(requiredChecks.contexts))
+      && (requiredChecks.checks == null || (Array.isArray(requiredChecks.checks)
+        && requiredChecks.checks.every(check => check !== null && typeof check === "object"
+          && !Array.isArray(check) && (check.context == null || typeof check.context === "string")))));
   const branchMetadataValid = mainBranch.status==="fulfilled"
     && mainBranch.value !== null && typeof mainBranch.value === "object" && !Array.isArray(mainBranch.value)
     && typeof mainBranch.value.protected === "boolean"
-    && (mainBranch.value.protection == null
-      || (typeof mainBranch.value.protection === "object" && !Array.isArray(mainBranch.value.protection)));
+    && (branchProtection == null
+      || (typeof branchProtection === "object" && !Array.isArray(branchProtection)))
+    && requiredContextsValid;
   if(branchMetadataValid) {
     const branch = mainBranch.value;
     const required = branch.protection?.required_status_checks;

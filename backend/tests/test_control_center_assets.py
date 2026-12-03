@@ -98,6 +98,10 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("required?.contexts ?? required?.checks?.map(check => check.context) ?? []", self.javascript)
         self.assertIn("const branchMetadataValid = mainBranch.status===\"fulfilled\"", self.javascript)
         self.assertIn("typeof mainBranch.value.protected === \"boolean\"", self.javascript)
+        self.assertIn("const requiredChecks = branchProtection?.required_status_checks;", self.javascript)
+        self.assertIn("requiredChecks.contexts == null || Array.isArray(requiredChecks.contexts)", self.javascript)
+        self.assertIn("requiredChecks.checks.every(check =>", self.javascript)
+        self.assertIn("&& requiredContextsValid;", self.javascript)
         self.assertIn("if(branchMetadataValid) {", self.javascript)
         self.assertIn(".protection-state.warning", self.css)
 

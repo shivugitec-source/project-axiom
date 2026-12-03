@@ -290,3 +290,66 @@ test("reports malformed repository and main-branch metadata as unavailable", asy
     }
   }
 });
+
+
+test("reports malformed nested required status-check metadata as unavailable", async () => {
+  const basePayloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: [] },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": { protected: true, protection: { required_status_checks: { contexts: [] } } },
+    "rulesets?per_page=100": [],
+  };
+  const malformed = [
+    { required_status_checks: [] },
+    { required_status_checks: { contexts: {} } },
+    { required_status_checks: { checks: {} } },
+    { required_status_checks: { checks: [null] } },
+    { required_status_checks: { checks: [{ context: 42 }] } },
+  ];
+  for (const protection of malformed) {
+    const payloads = {
+      ...basePayloads,
+      "branches/main": { protected: true, protection },
+    };
+    const fetchImpl = async url => {
+      const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+      assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
+      return { ok: true, json: async () => payloads[requestPath] };
+    };
+    const { elements } = createDashboardHarness(fetchImpl);
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(elements.get("branch-protection-status").textContent, "Unavailable");
+    assert.equal(elements.get("branch-protection-detail").textContent, "GitHub returned an unexpected branch-protection response.");
+  }
+});
+
+test("renders valid required status-check contexts and checks", async () => {
+  for (const required_status_checks of [
+    { contexts: ["Backend CI"] },
+    { checks: [{ context: "Backend CI" }] },
+  ]) {
+    const payloads = {
+      "commits?per_page=5": [],
+      "actions/runs?per_page=8": { workflow_runs: [] },
+      "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+      "pulls?state=open&per_page=10": [],
+      "": { default_branch: "main" },
+      "branches/main": { protected: true, protection: { required_status_checks } },
+      "rulesets?per_page=100": [],
+    };
+    const fetchImpl = async url => {
+      const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+      assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
+      return { ok: true, json: async () => payloads[requestPath] };
+    };
+    const { elements } = createDashboardHarness(fetchImpl);
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(elements.get("branch-protection-status").textContent, "Protected");
+    assert.equal(elements.get("branch-protection-detail").textContent, "Required checks: Backend CI");
+  }
+});
