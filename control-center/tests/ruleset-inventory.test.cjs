@@ -126,14 +126,17 @@ test("coalesces overlapping dashboard refreshes into one GitHub request batch", 
   };
   const { context, elements } = createDashboardHarness(fetchImpl);
 
-  const firstRefresh = context.refresh();
+  // app.js starts one refresh during initialization; coalesce explicit calls with it.
   await context.refresh();
-  assert.equal(calls, 7, "overlapping refreshes must share one seven-request batch");
+  await context.refresh();
+  assert.equal(calls, 7, "overlapping refreshes must share the startup seven-request batch");
   assert.equal(elements.get("refresh").disabled, true, "the refresh control stays disabled while requests are pending");
 
   released = true;
   pending.forEach(resolve => resolve());
-  await firstRefresh;
+  // The startup refresh is intentionally not exposed by the harness. Let its
+  // Promise.allSettled continuation and finally block complete before asserting.
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(elements.get("refresh").disabled, false, "the refresh control is restored after completion");
 
   await context.refresh();
