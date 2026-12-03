@@ -125,12 +125,28 @@ async function refresh(){
     $("branch-protection-status").className = "protection-state";
   }
   renderRulesetInventory(rulesets);
-  if(runs.status==="fulfilled"){
-    const list=runs.value.workflow_runs||[],backendList=backendRuns.status==="fulfilled"?(backendRuns.value.workflow_runs||[]):[],latest=latestBackendRun(backendList);
-    $("ci-status").textContent=backendRuns.status==="fulfilled"?(latest?runLabel(latest):"No Backend CI runs"):"Unavailable";
-    $("ci-detail").innerHTML=backendRuns.status==="fulfilled"?(latest?`<span class="status-dot ${statusClass(latest)}"></span>${esc(latest.name)} · #${esc(latest.run_number)} · ${esc(latest.head_branch)} · ${esc(shortSha(latest.head_sha))} · ${esc(date(latest.updated_at))}`:"No Backend CI runs found"):esc(backendRuns.reason.message);
-    $("workflow-list").innerHTML=list.length?list.map(run=>`<div class="activity-item"><a href="${esc(run.html_url)}" target="_blank" rel="noreferrer">${esc(run.name)} · #${esc(run.run_number)} ↗</a><div class="activity-meta"><span><i class="status-dot ${statusClass(run)}"></i>${esc(runLabel(run))}</span><span>${esc(run.head_branch)}</span><span>${esc(shortSha(run.head_sha))}</span><span>${esc(date(run.updated_at))}</span></div></div>`).join(""):'<p class="section-copy">No workflow runs available.</p>';
-  }else{$("ci-status").textContent="Unavailable";$("ci-detail").textContent=runs.reason.message;$("workflow-list").textContent="Could not load workflow data.";}
+  const workflowRuns = result => result.status === "fulfilled"
+    && Array.isArray(result.value?.workflow_runs) ? result.value.workflow_runs : null;
+  const list = workflowRuns(runs);
+  const backendList = workflowRuns(backendRuns);
+  const latest = backendList ? latestBackendRun(backendList) : null;
+  $("ci-status").textContent = backendList
+    ? (latest ? runLabel(latest) : "No Backend CI runs")
+    : "Unavailable";
+  $("ci-detail").textContent = backendList
+    ? (latest
+        ? `${latest.name} · #${latest.run_number} · ${latest.head_branch} · ${shortSha(latest.head_sha)} · ${date(latest.updated_at)}`
+        : "No Backend CI runs found")
+    : (backendRuns.status === "rejected"
+        ? backendRuns.reason.message
+        : "GitHub returned an unexpected workflow response.");
+  if (list) {
+    $("workflow-list").innerHTML = list.length ? list.map(run=>`<div class="activity-item"><a href="${esc(run.html_url)}" target="_blank" rel="noreferrer">${esc(run.name)} · #${esc(run.run_number)} ↗</a><div class="activity-meta"><span><i class="status-dot ${statusClass(run)}"></i>${esc(runLabel(run))}</span><span>${esc(run.head_branch)}</span><span>${esc(shortSha(run.head_sha))}</span><span>${esc(date(run.updated_at))}</span></div></div>`).join(""):'<p class="section-copy">No workflow runs available.</p>';
+  } else {
+    $("workflow-list").textContent = runs.status === "rejected"
+      ? "Could not load workflow data."
+      : "GitHub returned an unexpected workflow response.";
+  }
   if(pulls.status==="fulfilled"){
     const list=pulls.value||[];$("open-pr-count").textContent=list.length;
     $("pr-list").innerHTML=list.length?list.map(pr=>`<div class="activity-item"><a href="${esc(pr.html_url)}" target="_blank" rel="noreferrer">#${esc(pr.number)} · ${esc(pr.title)} ↗</a><div class="activity-meta"><span>${esc(pr.user?.login||"unknown")}</span><span>Updated ${esc(date(pr.updated_at))}</span></div></div>`).join(""):'<p class="section-copy">No open pull requests.</p>';

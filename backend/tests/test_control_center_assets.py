@@ -72,8 +72,13 @@ class ControlCenterAssetTests(unittest.TestCase):
 
     def test_latest_ci_metric_queries_backend_workflow_independently(self):
         self.assertIn('github("actions/workflows/backend-ci.yml/runs?branch=main&per_page=1")', self.javascript)
-        self.assertIn('backendList=backendRuns.status==="fulfilled"?(backendRuns.value.workflow_runs||[]):[]', self.javascript)
-        self.assertIn('latest=latestBackendRun(backendList)', self.javascript)
+        self.assertIn('const workflowRuns = result => result.status === "fulfilled"', self.javascript)
+        self.assertIn("Array.isArray(result.value?.workflow_runs)", self.javascript)
+        self.assertIn("const backendList = workflowRuns(backendRuns)", self.javascript)
+        self.assertIn("const list = workflowRuns(runs)", self.javascript)
+        self.assertIn('backendRuns.status === "rejected"', self.javascript)
+        self.assertIn('GitHub returned an unexpected workflow response.', self.javascript)
+        self.assertIn("const latest = backendList ? latestBackendRun(backendList) : null;", self.javascript)
         self.assertIn('github("actions/runs?per_page=8")', self.javascript)
         self.assertIn("LATEST MAIN BACKEND CI", self.html)
         self.assertIn("shortSha(latest.head_sha)", self.javascript)
