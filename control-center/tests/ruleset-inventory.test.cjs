@@ -214,6 +214,30 @@ test("preserves legitimate empty workflow-run arrays as empty results", async ()
 });
 
 
+test("accepts only canonical HTTPS GitHub HTML URLs for rendered links", () => {
+  const { context } = createDashboardHarness();
+  assert.equal(context.isGitHubHtmlUrl("https://github.com/owner/repo/pull/1"), true);
+  for (const value of [
+    "javascript:alert(1)",
+    "http://github.com/owner/repo",
+    "https://github.com.evil.test/owner/repo",
+    "https://github.com@evil.test/owner/repo",
+    "https://github.com\\\\@evil.test/owner/repo",
+    "//github.com/owner/repo",
+    { toString: () => "https://github.com/owner/repo" },
+  ]) {
+    assert.equal(context.isGitHubHtmlUrl(value), false, String(value));
+  }
+  assert.equal(context.isCommitRecord({ sha: "abc1234", commit: {}, html_url: "javascript:alert(1)" }), false);
+  assert.equal(context.isWorkflowRunRecord({
+    name: "Backend CI", status: "completed", head_branch: "main", head_sha: "abc1234",
+    run_number: 1, html_url: "https://github.com.evil.test/run",
+  }), false);
+  assert.equal(context.isPullRequestRecord({
+    number: 1, title: "PR", html_url: "http://github.com/owner/repo/pull/1",
+  }), false);
+});
+
 test("reports null and malformed members inside repository collections as unavailable", async () => {
   const basePayloads = {
     "commits?per_page=5": [],

@@ -107,8 +107,10 @@ class ControlCenterAssetTests(unittest.TestCase):
 
     def test_repository_collections_validate_each_member_before_rendering(self):
         self.assertIn("function isRecord(value)", self.javascript)
+        self.assertIn("function isGitHubHtmlUrl(value)", self.javascript)
         self.assertIn("function isCommitRecord(value)", self.javascript)
         self.assertIn("typeof value.sha === \"string\"", self.javascript)
+        self.assertIn("isGitHubHtmlUrl(value.html_url)", self.javascript)
         self.assertIn("function isWorkflowRunRecord(value)", self.javascript)
         self.assertIn("typeof value.head_sha === \"string\"", self.javascript)
         self.assertIn("function isPullRequestRecord(value)", self.javascript)
