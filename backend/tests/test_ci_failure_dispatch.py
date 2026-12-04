@@ -49,7 +49,7 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("::warning::", self.workflow)
         self.assertIn("Incident dispatch not configured", self.workflow)
         missing_guard = 'if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]'
-        curl_request = "curl --silent --show-error --fail-with-body"
+        curl_request = "curl --silent --show-error --fail --output /dev/null"
         self.assertLess(self.workflow.index(missing_guard), self.workflow.index(curl_request))
         self.assertIn("exit 0", self.workflow[self.workflow.index(missing_guard):self.workflow.index(curl_request)])
         self.assertIn("AXIOM_AGENT_WEBHOOK_URL", self.workflow)
@@ -64,7 +64,7 @@ class CiFailureDispatchTests(unittest.TestCase):
 
     def test_partial_agent_configuration_fails_closed_before_http_dispatch(self):
         partial_guard = 'if [[ -z "${AGENT_WEBHOOK_URL}" || -z "${AGENT_WEBHOOK_TOKEN}" ]]'
-        curl_request = "curl --silent --show-error --fail-with-body"
+        curl_request = "curl --silent --show-error --fail --output /dev/null"
 
         self.assertIn(partial_guard, self.workflow)
         self.assertIn("Configure both AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN", self.workflow)
@@ -72,7 +72,7 @@ class CiFailureDispatchTests(unittest.TestCase):
 
     def test_receiver_requires_https_and_curl_cannot_downgrade_or_follow_redirects(self):
         validator = 'python3 backend/validate-incident-webhook-url.py "${AGENT_WEBHOOK_URL}"'
-        curl_request = "curl --silent --show-error --fail-with-body"
+        curl_request = "curl --silent --show-error --fail --output /dev/null"
 
         self.assertIn(validator, self.workflow)
         self.assertLess(self.workflow.index(validator), self.workflow.index(curl_request))
