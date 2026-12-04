@@ -153,7 +153,7 @@ test("preserves bounded GitHub API error messages for operational diagnosis", as
 
   await assert.rejects(
     context.github("actions/runs?per_page=8"),
-    /GitHub API 403 for actions\\/runs\\?per_page=8: API rate limit exceeded for installation/,
+    error => error.message === "GitHub API 403 for actions/runs?per_page=8: API rate limit exceeded for installation",
   );
 });
 
