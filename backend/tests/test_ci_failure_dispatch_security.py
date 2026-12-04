@@ -96,6 +96,11 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
         self.assertNotIn("--retry-all-errors", self.workflow)
         self.assertIn("Do not retry", self.workflow)
 
+    def test_receiver_response_body_is_never_written_to_action_logs(self):
+        self.assertIn("curl --silent --show-error --fail --output /dev/null", self.workflow)
+        self.assertIn("--write-out 'Incident receiver HTTP %{http_code}\\n'", self.workflow)
+        self.assertNotIn("--fail-with-body", self.workflow)
+
     def test_unconfigured_smoke_test_fails_instead_of_reporting_success(self):
         unconfigured = self.workflow.index(
             'if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]'
