@@ -7,7 +7,14 @@ const date = value => value ? new Date(value).toLocaleString(undefined,{dateStyl
 const shortSha = value => value ? value.slice(0,7) : "—";
 async function github(path){
   const response = await fetch(`${API}/${path}`,{headers:{Accept:"application/vnd.github+json"}});
-  if(!response.ok) throw new Error(`GitHub API ${response.status} for ${path}`);
+  if(!response.ok) {
+    let detail = "";
+    try {
+      const body = await response.json();
+      if (typeof body?.message === "string") detail = body.message.slice(0, 240);
+    } catch {}
+    throw new Error(`GitHub API ${response.status} for ${path}${detail ? `: ${detail}` : ""}`);
+  }
   return response.json();
 }
 const features = [
