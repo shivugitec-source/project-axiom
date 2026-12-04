@@ -287,6 +287,56 @@ test("reports null and malformed members inside repository collections as unavai
   }
 });
 
+
+test("rejects null and malformed members inside repository collections", async () => {
+  const basePayloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: [] },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": { protected: false },
+    "rulesets?per_page=100": [],
+  };
+  const cases = [
+    ["commits?per_page=5", [null]],
+    ["commits?per_page=5", [{ sha: 42, commit: {}, html_url: "https://github.com/o/r/commit/x" }]],
+    ["actions/runs?per_page=8", { workflow_runs: [null] }],
+    ["actions/workflows/backend-ci.yml/runs?branch=main&per_page=1", { workflow_runs: [{}] }],
+    ["pulls?state=open&per_page=10", [null]],
+    ["pulls?state=open&per_page=10", [{ number: "1", title: "PR", html_url: "https://github.com/o/r/pull/1" }]],
+  ];
+  for (const [requestPath, malformed] of cases) {
+    const payloads = { ...basePayloads, [requestPath]: malformed };
+    const fetchImpl = async url => {
+      const path = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+      assert.ok(Object.prototype.hasOwnProperty.call(payloads, path), `unexpected GitHub request: ${url}`);
+      return { ok: true, json: async () => payloads[path] };
+    };
+    const { elements } = createDashboardHarness(fetchImpl);
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    if (requestPath.startsWith("commits?")) {
+      assert.equal(elements.get("main-sha").textContent, "Unavailable");
+      assert.equal(elements.get("commit-list").textContent, "GitHub returned an unexpected commit response.");
+    } else if (requestPath.startsWith("actions/")) {
+      assert.equal(
+        elements.get(requestPath.includes("backend-ci.yml") ? "ci-status" : "workflow-list").textContent,
+        requestPath.includes("backend-ci.yml") ? "Unavailable" : "GitHub returned an unexpected workflow response.",
+      );
+      if (requestPath.includes("backend-ci.yml")) {
+        assert.equal(elements.get("ci-detail").textContent, "GitHub returned an unexpected workflow response.");
+      } else {
+        assert.equal(elements.get("ci-status").textContent, "No Backend CI runs");
+        assert.equal(elements.get("workflow-list").textContent, "GitHub returned an unexpected workflow response.");
+      }
+    } else {
+      assert.equal(elements.get("open-pr-count").textContent, "Unavailable");
+      assert.equal(elements.get("pr-list").textContent, "GitHub returned an unexpected pull request response.");
+    }
+  }
+});
+
 test("reports malformed commit and pull-request collections as unavailable", async () => {
   const basePayloads = {
     "commits?per_page=5": [],
