@@ -77,9 +77,11 @@ jobs:
             --arg pr_number "${PR_NUMBER:-}" \
             '{event_type:$event, repository:$repository, workflow:$workflow, run_id:$run_id, run_attempt:$run_attempt, head_sha:$head_sha, head_branch:$head_branch, event_name:$event_name, run_url:$run_url, actor:$actor, pull_request_number:$pr_number}')
           idempotency_key="${GH_REPO}:${RUN_ID}:${RUN_ATTEMPT}:${event_type}"
+          # Retry only curl's transient transport/HTTP failures. Do not retry
+          # permanent receiver responses such as 400, 401, 403, or 404.
           curl --silent --show-error --fail-with-body \
             --proto '=https' --tlsv1.2 \
-            --retry 3 --retry-all-errors --max-time 20 \
+            --retry 3 --max-time 20 \
             --request POST "${AGENT_WEBHOOK_URL}" \
             --header "Authorization: Bearer ${AGENT_WEBHOOK_TOKEN}" \
             --header "Content-Type: application/json" \
