@@ -62,9 +62,11 @@ The receiver must accept an HTTPS POST with
 
 The receiver should validate HTTPS, authenticate the bearer token using
 constant-time comparison, rate-limit requests, deduplicate by
-(repository, run_id, run_attempt), persist the event before returning HTTP 202,
-and enqueue the repair job. It must not trust the payload as proof of a current
-head or merge eligibility.
+(repository, run_id, run_attempt, event_type), persist the event before returning
+HTTP 202, and enqueue repair work only for `axiom.ci.failure`. The distinct
+`axiom.ci.failure.test` event type must be acknowledged without enqueueing repair
+work, and must not collide with a real failure event for the same workflow run.
+It must not trust the payload as proof of a current head or merge eligibility.
 
 ### Manual receiver smoke test
 
