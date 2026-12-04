@@ -158,6 +158,34 @@ test("preserves bounded GitHub API error messages for operational diagnosis", as
 });
 
 
+test("falls back to status and request path when GitHub error JSON is unavailable", async () => {
+  const { context } = createDashboardHarness(async () => ({
+    ok: false,
+    status: 502,
+    json: async () => { throw new Error("invalid JSON"); },
+  }));
+
+  await assert.rejects(
+    context.github("rulesets?per_page=100"),
+    error => error.message === "GitHub API 502 for rulesets?per_page=100",
+  );
+});
+
+
+test("bounds GitHub API error detail before exposing it to the dashboard", async () => {
+  const { context } = createDashboardHarness(async () => ({
+    ok: false,
+    status: 403,
+    json: async () => ({ message: "x".repeat(300) }),
+  }));
+
+  await assert.rejects(
+    context.github("rulesets?per_page=100"),
+    error => error.message === `GitHub API 403 for rulesets?per_page=100: ${"x".repeat(240)}`,
+  );
+});
+
+
 test("surfaces GitHub HTTP failures with status and request path", async () => {
   const { context } = createDashboardHarness(async () => ({
     ok: false,
