@@ -73,6 +73,11 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
             self.workflow.index("curl --silent --show-error --fail-with-body"),
         )
 
+    def test_dispatch_retries_only_transient_failures(self):
+        self.assertIn("--retry 3 --max-time 20", self.workflow)
+        self.assertNotIn("--retry-all-errors", self.workflow)
+        self.assertIn("Do not retry", self.workflow)
+
     def test_unconfigured_smoke_test_fails_instead_of_reporting_success(self):
         unconfigured = self.workflow.index(
             'if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]'
