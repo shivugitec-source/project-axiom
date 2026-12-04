@@ -73,6 +73,24 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
             self.workflow.index("curl --silent --show-error --fail-with-body"),
         )
 
+    def test_smoke_test_and_real_failure_use_distinct_event_identities(self):
+        self.assertIn(
+            'event_type="axiom.ci.failure.test"',
+            self.workflow,
+        )
+        self.assertIn(
+            'event_type="axiom.ci.failure"',
+            self.workflow,
+        )
+        self.assertIn(
+            'idempotency_key="${GH_REPO}:${RUN_ID}:${RUN_ATTEMPT}:${event_type}"',
+            self.workflow,
+        )
+        self.assertIn(
+            "Receiver smoke test accepted. The receiver must not enqueue a repair for axiom.ci.failure.test.",
+            self.workflow,
+        )
+
     def test_dispatch_retries_only_transient_failures(self):
         self.assertIn("--retry 3 --max-time 20", self.workflow)
         self.assertNotIn("--retry-all-errors", self.workflow)
