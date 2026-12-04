@@ -144,6 +144,20 @@ test("coalesces overlapping dashboard refreshes into one GitHub request batch", 
 });
 
 
+test("preserves bounded GitHub API error messages for operational diagnosis", async () => {
+  const { context } = createDashboardHarness(async () => ({
+    ok: false,
+    status: 403,
+    json: async () => ({ message: "API rate limit exceeded for installation" }),
+  }));
+
+  await assert.rejects(
+    context.github("actions/runs?per_page=8"),
+    /GitHub API 403 for actions\\/runs\\?per_page=8: API rate limit exceeded for installation/,
+  );
+});
+
+
 test("surfaces GitHub HTTP failures with status and request path", async () => {
   const { context } = createDashboardHarness(async () => ({
     ok: false,
