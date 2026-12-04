@@ -65,6 +65,14 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
         ):
             self.assertIn(field, self.workflow)
 
+    def test_dispatch_supplies_stable_idempotency_key_for_retries(self):
+        self.assertIn('idempotency_key="${GH_REPO}:${RUN_ID}:${RUN_ATTEMPT}:${event_type}"', self.workflow)
+        self.assertIn('--header "Idempotency-Key: ${idempotency_key}"', self.workflow)
+        self.assertLess(
+            self.workflow.index('idempotency_key="${GH_REPO}:${RUN_ID}:${RUN_ATTEMPT}:${event_type}"'),
+            self.workflow.index("curl --silent --show-error --fail-with-body"),
+        )
+
     def test_unconfigured_smoke_test_fails_instead_of_reporting_success(self):
         unconfigured = self.workflow.index(
             'if [[ -z "${AGENT_WEBHOOK_URL}" && -z "${AGENT_WEBHOOK_TOKEN}" ]]'
