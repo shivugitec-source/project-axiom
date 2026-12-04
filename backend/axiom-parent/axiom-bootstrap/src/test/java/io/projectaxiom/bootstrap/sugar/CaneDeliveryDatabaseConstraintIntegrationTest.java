@@ -61,6 +61,9 @@ class CaneDeliveryDatabaseConstraintIntegrationTest {
                 "KA-23-DB-0001", new BigDecimal("-1"), BigDecimal.ZERO,
                 "ck_cane_delivery_gross_nonnegative");
         assertRejectedInsert(tenant.id(), mill.id(), supplier.id(), weighbridge.id(),
+                "KA-23-DB-0004", new BigDecimal("100"), new BigDecimal("-1"),
+                "ck_cane_delivery_tare_nonnegative");
+        assertRejectedInsert(tenant.id(), mill.id(), supplier.id(), weighbridge.id(),
                 "KA-23-DB-0002", new BigDecimal("100"), new BigDecimal("101"),
                 "ck_cane_delivery_tare_not_above_gross");
         assertRejectedInsert(tenant.id(), mill.id(), supplier.id(), weighbridge.id(),
