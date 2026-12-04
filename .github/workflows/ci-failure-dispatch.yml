@@ -79,7 +79,8 @@ jobs:
           idempotency_key="${GH_REPO}:${RUN_ID}:${RUN_ATTEMPT}:${event_type}"
           # Retry only curl's transient transport/HTTP failures. Do not retry
           # permanent receiver responses such as 400, 401, 403, or 404.
-          curl --silent --show-error --fail-with-body \
+          curl --silent --show-error --fail --output /dev/null \
+            --write-out 'Incident receiver HTTP %{http_code}\n' \
             --proto '=https' --tlsv1.2 \
             --retry 3 --max-time 20 \
             --request POST "${AGENT_WEBHOOK_URL}" \

@@ -40,7 +40,7 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
 
     def test_receiver_url_is_validated_before_bearer_token_is_sent(self):
         validation = self.workflow.index('python3 backend/validate-incident-webhook-url.py')
-        request = self.workflow.index("curl --silent --show-error --fail-with-body")
+        request = self.workflow.index("curl --silent --show-error --fail --output /dev/null")
         self.assertLess(validation, request)
         self.assertIn("--proto '=https' --tlsv1.2", self.workflow)
         self.assertIn('Authorization: Bearer ${AGENT_WEBHOOK_TOKEN}', self.workflow)
@@ -70,7 +70,7 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
         self.assertIn('--header "Idempotency-Key: ${idempotency_key}"', self.workflow)
         self.assertLess(
             self.workflow.index('idempotency_key="${GH_REPO}:${RUN_ID}:${RUN_ATTEMPT}:${event_type}"'),
-            self.workflow.index("curl --silent --show-error --fail-with-body"),
+            self.workflow.index("curl --silent --show-error --fail --output /dev/null"),
         )
 
     def test_smoke_test_and_real_failure_use_distinct_event_identities(self):
@@ -95,6 +95,11 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
         self.assertIn("--retry 3 --max-time 20", self.workflow)
         self.assertNotIn("--retry-all-errors", self.workflow)
         self.assertIn("Do not retry", self.workflow)
+
+    def test_receiver_response_body_is_never_written_to_action_logs(self):
+        self.assertIn("curl --silent --show-error --fail --output /dev/null", self.workflow)
+        self.assertIn("--write-out 'Incident receiver HTTP %{http_code}\\n'", self.workflow)
+        self.assertNotIn("--fail-with-body", self.workflow)
 
     def test_unconfigured_smoke_test_fails_instead_of_reporting_success(self):
         unconfigured = self.workflow.index(
