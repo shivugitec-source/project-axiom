@@ -518,3 +518,23 @@ test("renders valid required status-check contexts and checks", async () => {
     assert.equal(elements.get("branch-protection-detail").textContent, "Required checks: Backend CI");
   }
 });
+
+
+test("accepts Backend CI as current-main evidence only when its exact head SHA matches main", () => {
+  const { context } = createDashboardHarness();
+  const currentSha = "524d0a54ab0249d38d3f964b7ded4a9769031beb";
+  const validRun = {
+    name: "Backend CI",
+    status: "completed",
+    head_branch: "main",
+    head_sha: currentSha,
+    run_number: 921,
+    html_url: "https://github.com/shivugitec-source/project-axiom/actions/runs/47420716195",
+  };
+
+  assert.equal(context.isCurrentMainBackendRun(validRun, currentSha), true);
+  assert.equal(context.isCurrentMainBackendRun({ ...validRun, head_sha: "05a3da910ec834fb0c52d6433dc0f0a8096cf5af" }, currentSha), false);
+  assert.equal(context.isCurrentMainBackendRun({ ...validRun, head_branch: "feature/test" }, currentSha), false);
+  assert.equal(context.isCurrentMainBackendRun(validRun, null), false);
+  assert.equal(context.isCurrentMainBackendRun({ ...validRun, head_sha: "not-a-sha" }, currentSha), false);
+});
