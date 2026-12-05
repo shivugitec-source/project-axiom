@@ -63,6 +63,10 @@ function runLabel(run){return run.conclusion || run.status || "unknown";}
 function latestBackendRun(runs){
   return runs.find(run => run.name === "Backend CI") || null;
 }
+function isCurrentMainBackendRun(run, mainSha) {
+  return typeof mainSha === "string" && /^[0-9a-f]{40}$/i.test(mainSha)
+    && isWorkflowRunRecord(run) && run.head_branch === "main" && run.head_sha === mainSha;
+}
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -132,12 +136,14 @@ async function refresh(){
   const repositoryMetadataValid = repo.status==="fulfilled"
     && repo.value !== null && typeof repo.value === "object" && !Array.isArray(repo.value)
     && (repo.value.default_branch == null || typeof repo.value.default_branch === "string");
+  let currentMainSha = null;
   if(repositoryMetadataValid){
     const branch=repo.value.default_branch||"main";
     const latestMainCommit=commits.status==="fulfilled" && Array.isArray(commits.value)
       && commits.value.every(isCommitRecord)
       ? commits.value[0]
       : null;
+    currentMainSha = latestMainCommit?.sha || null;
     $("main-sha").textContent=shortSha(latestMainCommit?.sha);
     const mainCommitDate=latestMainCommit?.commit?.committer?.date||latestMainCommit?.commit?.author?.date;
     $("main-updated").textContent=`Default branch: ${branch} · ${mainCommitDate?date(mainCommitDate):"commit date unavailable"}`;
@@ -190,12 +196,15 @@ async function refresh(){
   const list = workflowRuns(runs);
   const backendList = workflowRuns(backendRuns);
   const latest = backendList ? latestBackendRun(backendList) : null;
+  const latestMatchesMain = latest && isCurrentMainBackendRun(latest, currentMainSha);
   $("ci-status").textContent = backendList
-    ? (latest ? runLabel(latest) : "No Backend CI runs")
+    ? (latest ? (latestMatchesMain ? runLabel(latest) : "Stale CI") : "No Backend CI runs")
     : "Unavailable";
   $("ci-detail").textContent = backendList
     ? (latest
-        ? `${latest.name} · #${latest.run_number} · ${latest.head_branch} · ${shortSha(latest.head_sha)} · ${date(latest.updated_at)}`
+        ? (latestMatchesMain
+            ? `${latest.name} · #${latest.run_number} · ${latest.head_branch} · ${shortSha(latest.head_sha)} · ${date(latest.updated_at)}`
+            : `${latest.name} #${latest.run_number} is for ${shortSha(latest.head_sha)}; current main is ${shortSha(currentMainSha)}. Status is not current-main evidence.`)
         : "No Backend CI runs found")
     : (backendRuns.status === "rejected"
         ? backendRuns.reason.message
