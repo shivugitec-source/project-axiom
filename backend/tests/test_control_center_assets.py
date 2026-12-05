@@ -91,9 +91,10 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn('github("branches/main")', self.javascript)
         self.assertIn('id="branch-protection-status"', self.html)
         self.assertIn('id="branch-protection-detail"', self.html)
-        self.assertIn('branch.protected ? "Protected" : "Not protected"', self.javascript)
-        self.assertIn("No branch protection is reported by this API.", self.javascript)
-        self.assertIn("Repository rulesets are not evaluated here.", self.javascript)
+        self.assertIn('branch.protected ? "Classic protection enabled" : "No classic branch protection"', self.javascript)
+        self.assertIn("GitHub reports no classic branch protection for main.", self.javascript)
+        self.assertIn("effective enforcement is not inferred from inventory visibility.", self.javascript)
+        self.assertIn("Ruleset inventory is shown separately.", self.javascript)
         self.assertIn("branch.protection?.required_status_checks", self.javascript)
         self.assertIn("required?.contexts ?? required?.checks?.map(check => check.context) ?? []", self.javascript)
         self.assertIn("const branchMetadataValid = mainBranch.status===\"fulfilled\"", self.javascript)
@@ -209,7 +210,7 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn('$("branch-protection-status").textContent = "Unavailable";', self.javascript)
         self.assertIn("GitHub returned an unexpected branch-protection response.", self.javascript)
         self.assertIn("mainBranch.status===\"rejected\"", self.javascript)
-        self.assertIn('branch.protected ? "Protected" : "Not protected"', self.javascript)
+        self.assertIn('branch.protected ? "Classic protection enabled" : "No classic branch protection"', self.javascript)
 
 
 if __name__ == "__main__":
