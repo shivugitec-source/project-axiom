@@ -23,6 +23,12 @@ Build the first sugar-mill operational workflow incrementally, beginning with su
 - Local-profile-only REST endpoints support weighbridge creation/listing and cane delivery registration/listing.
 - OIDC HTTP integration tests validate read/manage permission checks, membership and tenant-context denial paths while the local profile is configured with OIDC and development bypass disabled.
 
+### Capture-time normalization and validation
+- Registration trims leading and trailing whitespace from the vehicle-registration value and requires 1–32 Unicode code points after trimming. The same limit is enforced by the domain model and service boundary; supplementary Unicode characters count as one code point.
+- Gross and tare values are validated by the shared `Weighment` value object before persistence. Database constraints independently reject negative values, tare above gross, and blank vehicle registration when writes bypass the service.
+- A capture timestamp is mandatory. The service stores the supplied instant as an explicit UTC offset timestamp; it does not infer a local time zone or rewrite the instant.
+- The current implementation does not uppercase or otherwise canonicalize registration text, and it does not establish a duplicate-vehicle or duplicate-ticket policy. Those remain mill requirements, not assumptions of this record-capture layer.
+
 ## Delivery evidence
 - PR [#72](https://github.com/shivugitec-source/project-axiom/pull/72): immutable supplier-linked cane delivery domain record.
 - PR [#75](https://github.com/shivugitec-source/project-axiom/pull/75): Flyway V8 persistence, tenant-owned weighbridge master, services, local-profile APIs and PostgreSQL integration tests. Merged to main at `958433d0af74e35b1592aa435464d3d4ed2f317e`; exact-head push CI #530 and PR CI #531 passed.
