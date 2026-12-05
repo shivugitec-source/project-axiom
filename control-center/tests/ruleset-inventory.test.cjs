@@ -514,7 +514,7 @@ test("renders valid required status-check contexts and checks", async () => {
     const { elements } = createDashboardHarness(fetchImpl);
     await new Promise(resolve => setImmediate(resolve));
     await new Promise(resolve => setImmediate(resolve));
-    assert.equal(elements.get("branch-protection-status").textContent, "Protected");
+    assert.equal(elements.get("branch-protection-status").textContent, "Classic protection enabled");
     assert.equal(elements.get("branch-protection-detail").textContent, "Required checks: Backend CI");
   }
 });
