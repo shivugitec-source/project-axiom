@@ -24,8 +24,14 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("types: [completed]", self.workflow)
         self.assertIn("if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'", self.workflow)
 
-    def test_privileged_workflow_does_not_execute_untrusted_run_content(self):
-        self.assertNotIn("actions/checkout", self.workflow)
+    def test_privileged_workflow_checks_out_only_trusted_validator(self):
+        checkout = self.workflow.split("      - name: Checkout trusted validator from main", 1)[1].split(
+            "      - name: Dispatch incident or receiver smoke test", 1
+        )[0]
+        self.assertIn("ref: main", checkout)
+        self.assertIn("sparse-checkout: backend/validate-incident-webhook-url.py", checkout)
+        self.assertIn("persist-credentials: false", checkout)
+        self.assertNotIn("workflow_run.head_sha", checkout)
         self.assertNotIn("download-artifact", self.workflow)
         self.assertNotIn("workflow_run.head_sha", self.workflow.split("run: |", 1)[-1])
 
