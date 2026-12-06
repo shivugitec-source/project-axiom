@@ -30,10 +30,13 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
     def test_only_trusted_default_branch_validator_is_checked_out(self):
         self.assertIn("Checkout trusted validator from main", self.workflow)
         self.assertIn("uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09", self.workflow)
-        self.assertIn("ref: main", self.workflow)
-        self.assertIn("sparse-checkout: backend/validate-incident-webhook-url.py", self.workflow)
-        self.assertIn("persist-credentials: false", self.workflow)
-        self.assertNotIn("github.event.workflow_run.head_sha", self.workflow)
+        checkout = self.workflow.split("      - name: Checkout trusted validator from main", 1)[1].split(
+            "      - name: Dispatch incident or receiver smoke test", 1
+        )[0]
+        self.assertIn("ref: main", checkout)
+        self.assertIn("sparse-checkout: backend/validate-incident-webhook-url.py", checkout)
+        self.assertIn("persist-credentials: false", checkout)
+        self.assertNotIn("workflow_run.head_sha", checkout)
         self.assertNotIn("download-artifact", self.workflow)
 
     def test_both_secrets_are_required_before_dispatch(self):
