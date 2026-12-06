@@ -40,12 +40,17 @@ class CaneDeliveryPaginationIntegrationTest {
         Tenant otherTenant = organizationService.createTenant("CANE_PAGE_OTHER_" + suffix, "Other Pagination Tenant");
         Organization mill = organizationService.createOrganization(
                 tenant.id(), null, "MILL_PAGE_" + suffix, "Pagination Mill", "LEGAL_ENTITY");
+        Organization sameTenantOtherMill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_PAGE_SAME_TENANT_" + suffix, "Same Tenant Other Mill", "LEGAL_ENTITY");
         Organization otherMill = organizationService.createOrganization(
                 otherTenant.id(), null, "MILL_PAGE_OTHER_" + suffix, "Other Pagination Mill", "LEGAL_ENTITY");
         Party supplier = partyService.createParty(
                 tenant.id(), PartyType.ORGANIZATION, "Pagination Supplier", Set.of(PartyRole.SUPPLIER));
         Weighbridge weighbridge = weighbridgeService.create(
                 tenant.id(), mill.id(), "WB_PAGE_" + suffix, "Pagination Weighbridge");
+        Weighbridge sameTenantOtherMillWeighbridge = weighbridgeService.create(
+                tenant.id(), sameTenantOtherMill.id(), "WB_PAGE_SAME_TENANT_" + suffix,
+                "Same Tenant Other Mill Weighbridge");
 
         Instant base = Instant.parse("2026-12-06T01:00:00Z");
         CaneDeliveryWeighment first = deliveryService.register(
@@ -57,6 +62,9 @@ class CaneDeliveryPaginationIntegrationTest {
         CaneDeliveryWeighment third = deliveryService.register(
                 tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-PG-0003",
                 new BigDecimal("1200"), new BigDecimal("200"), base.plusSeconds(2));
+        CaneDeliveryWeighment sameTenantOtherMillDelivery = deliveryService.register(
+                tenant.id(), sameTenantOtherMill.id(), supplier.id(), sameTenantOtherMillWeighbridge.id(),
+                "KA-23-PG-0004", new BigDecimal("1300"), new BigDecimal("200"), base.plusSeconds(3));
 
         CaneDeliveryPage page0 = deliveryService.listForMillPage(tenant.id(), mill.id(), 0, 2);
         CaneDeliveryPage page1 = deliveryService.listForMillPage(tenant.id(), mill.id(), 1, 2);
@@ -70,6 +78,8 @@ class CaneDeliveryPaginationIntegrationTest {
         assertThat(page1.totalElements()).isEqualTo(3);
         assertThat(page0.page()).isZero();
         assertThat(page0.size()).isEqualTo(2);
+        assertThat(deliveryService.listForMillPage(tenant.id(), sameTenantOtherMill.id(), 0, 2).items())
+                .extracting(CaneDeliveryWeighment::id).containsExactly(sameTenantOtherMillDelivery.id());
         assertThat(deliveryService.listForMillPage(otherTenant.id(), otherMill.id(), 0, 2).items()).isEmpty();
     }
 
