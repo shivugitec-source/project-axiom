@@ -130,13 +130,14 @@ class CaneDeliveryPaginationIntegrationTest {
                 tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-TI-0003",
                 new BigDecimal("1200"), new BigDecimal("200"), capturedAt);
 
-        List<UUID> expected = java.util.stream.Stream.of(first.id(), second.id(), third.id())
+        List<String> expected = java.util.stream.Stream.of(first.id(), second.id(), third.id())
+                .map(UUID::toString)
                 .sorted()
                 .toList();
-        List<UUID> actual = java.util.stream.Stream.concat(
+        List<String> actual = java.util.stream.Stream.concat(
                 deliveryService.listForMillPage(tenant.id(), mill.id(), 0, 2).items().stream(),
                 deliveryService.listForMillPage(tenant.id(), mill.id(), 1, 2).items().stream())
-                .map(CaneDeliveryWeighment::id)
+                .map(item -> item.id().toString())
                 .toList();
 
         assertThat(actual).containsExactlyElementsOf(expected);
