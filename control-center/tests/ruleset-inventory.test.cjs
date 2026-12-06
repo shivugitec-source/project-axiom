@@ -545,5 +545,5 @@ test("feature inventory identifies the bounded sugar delivery history capability
   const inventory = elements.get("feature-table").innerHTML;
   assert.match(inventory, /bounded, mill-scoped history pages/);
   assert.match(inventory, /default 50, maximum 100/);
-  assert.match(inventory, /bounded delivery-history pagination/);
+  assert.match(elements.get("roadmap-list").innerHTML, /bounded delivery-history pagination/);
 });
