@@ -52,6 +52,26 @@ public class CaneDeliveryWeighmentController {
         }
     }
 
+    /**
+     * Bounded alternative for clients that need to traverse large delivery histories.
+     * The existing list endpoint remains unchanged for backward compatibility.
+     */
+    @GetMapping("/page")
+    @PreAuthorize("@tenantPermissionAuthorization.hasPermission(authentication, #p0, 'cane-delivery:read')")
+    public CaneDeliveryPage page(
+            @PathVariable UUID tenantId,
+            @RequestParam UUID millOrganizationId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        try {
+            return service.listForMillPage(tenantId, millOrganizationId, page, size);
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage(), exception);
+        } catch (ArithmeticException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page offset is out of range", exception);
+        }
+    }
+
     public record CaneDeliveryRequest(
             @NotNull UUID millOrganizationId,
             @NotNull UUID supplierPartyId,

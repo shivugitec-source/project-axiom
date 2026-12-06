@@ -1,0 +1,100 @@
+package io.projectaxiom.bootstrap.sugar;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+
+import io.projectaxiom.organization.Organization;
+import io.projectaxiom.organization.OrganizationService;
+import io.projectaxiom.organization.Tenant;
+import io.projectaxiom.party.Party;
+import io.projectaxiom.party.PartyRole;
+import io.projectaxiom.party.PartyService;
+import io.projectaxiom.party.PartyType;
+import io.projectaxiom.sugar.CaneDeliveryPage;
+import io.projectaxiom.sugar.CaneDeliveryWeighment;
+import io.projectaxiom.sugar.CaneDeliveryWeighmentService;
+import io.projectaxiom.sugar.Weighbridge;
+import io.projectaxiom.sugar.WeighbridgeService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+@ActiveProfiles("local")
+class CaneDeliveryPaginationIntegrationTest {
+    @Autowired private OrganizationService organizationService;
+    @Autowired private PartyService partyService;
+    @Autowired private WeighbridgeService weighbridgeService;
+    @Autowired private CaneDeliveryWeighmentService deliveryService;
+
+    @Test
+    void pagesAreBoundedStableAndRemainTenantAndMillScoped() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_PAGE_" + suffix, "Pagination Tenant");
+        Tenant otherTenant = organizationService.createTenant("CANE_PAGE_OTHER_" + suffix, "Other Pagination Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_PAGE_" + suffix, "Pagination Mill", "LEGAL_ENTITY");
+        Organization otherMill = organizationService.createOrganization(
+                otherTenant.id(), null, "MILL_PAGE_OTHER_" + suffix, "Other Pagination Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Pagination Supplier", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridge = weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_PAGE_" + suffix, "Pagination Weighbridge");
+
+        Instant base = Instant.parse("2026-12-06T01:00:00Z");
+        CaneDeliveryWeighment first = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-PG-0001",
+                new BigDecimal("1000"), new BigDecimal("200"), base);
+        CaneDeliveryWeighment second = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-PG-0002",
+                new BigDecimal("1100"), new BigDecimal("200"), base.plusSeconds(1));
+        CaneDeliveryWeighment third = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-PG-0003",
+                new BigDecimal("1200"), new BigDecimal("200"), base.plusSeconds(2));
+
+        CaneDeliveryPage page0 = deliveryService.listForMillPage(tenant.id(), mill.id(), 0, 2);
+        CaneDeliveryPage page1 = deliveryService.listForMillPage(tenant.id(), mill.id(), 1, 2);
+        CaneDeliveryPage page2 = deliveryService.listForMillPage(tenant.id(), mill.id(), 2, 2);
+
+        assertThat(page0.items()).extracting(CaneDeliveryWeighment::id)
+                .containsExactly(third.id(), second.id());
+        assertThat(page1.items()).extracting(CaneDeliveryWeighment::id).containsExactly(first.id());
+        assertThat(page2.items()).isEmpty();
+        assertThat(page0.totalElements()).isEqualTo(3);
+        assertThat(page1.totalElements()).isEqualTo(3);
+        assertThat(page0.page()).isZero();
+        assertThat(page0.size()).isEqualTo(2);
+        assertThat(deliveryService.listForMillPage(otherTenant.id(), otherMill.id(), 0, 2).items()).isEmpty();
+    }
+
+    @Test
+    void rejectsNegativePageAndUnboundedPageSizes() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_PAGE_VALID_" + suffix, "Pagination Validation Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_PAGE_VALID_" + suffix, "Pagination Validation Mill", "LEGAL_ENTITY");
+
+        assertThatThrownBy(() -> deliveryService.listForMillPage(tenant.id(), mill.id(), -1, 10))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("negative");
+        assertThatThrownBy(() -> deliveryService.listForMillPage(tenant.id(), mill.id(), 0, 0))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("between 1 and 100");
+        assertThatThrownBy(() -> deliveryService.listForMillPage(tenant.id(), mill.id(), 0, 101))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("between 1 and 100");
+    }
+
+    @Test
+    void pageMetadataCannotBeMutatedAndRejectsInvalidValues() {
+        assertThatThrownBy(() -> new CaneDeliveryPage(null, 0, 0, 10))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new CaneDeliveryPage(java.util.List.of(), -1, 0, 10))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new CaneDeliveryPage(java.util.List.of(), 0, 0, 101))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}
