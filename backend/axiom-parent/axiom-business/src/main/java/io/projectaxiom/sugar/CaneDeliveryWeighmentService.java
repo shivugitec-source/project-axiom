@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CaneDeliveryWeighmentService {
+    private static final int MAX_PAGE_SIZE = 100;
     private final JdbcTemplate jdbc;
 
     public CaneDeliveryWeighmentService(JdbcTemplate jdbc) {
@@ -85,14 +86,7 @@ public class CaneDeliveryWeighmentService {
     @Transactional(readOnly = true)
     public List<CaneDeliveryWeighment> listForMill(UUID tenantId, UUID millOrganizationId) {
         establishTenant(tenantId);
-        if (!exists("""
-                SELECT EXISTS (
-                    SELECT 1 FROM axiom.organization
-                    WHERE tenant_id = ? AND id = ?
-                )
-                """, tenantId, millOrganizationId)) {
-            throw new IllegalArgumentException("Mill organization does not exist in this tenant");
-        }
+        requireMill(tenantId, millOrganizationId);
         return jdbc.query("""
                 SELECT id, tenant_id, mill_organization_id, supplier_party_id,
                        weighbridge_id, vehicle_registration, gross_kilograms,
@@ -101,6 +95,49 @@ public class CaneDeliveryWeighmentService {
                 WHERE tenant_id = ? AND mill_organization_id = ?
                 ORDER BY weighed_at DESC, id
                 """, this::map, tenantId, millOrganizationId);
+    }
+
+    /**
+     * Returns a bounded page without changing the existing unpaged local-profile API.
+     * Ordering is identical to listForMill: newest capture first, UUID as a stable tie-breaker.
+     */
+    @Transactional(readOnly = true)
+    public CaneDeliveryPage listForMillPage(UUID tenantId, UUID millOrganizationId, int page, int size) {
+        if (page < 0) {
+            throw new IllegalArgumentException("Page index cannot be negative");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("Page size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        establishTenant(tenantId);
+        requireMill(tenantId, millOrganizationId);
+        long total = jdbc.queryForObject("""
+                SELECT count(*)
+                FROM axiom.cane_delivery_weighment
+                WHERE tenant_id = ? AND mill_organization_id = ?
+                """, Long.class, tenantId, millOrganizationId);
+        long offset = Math.multiplyExact((long) page, (long) size);
+        List<CaneDeliveryWeighment> items = jdbc.query("""
+                SELECT id, tenant_id, mill_organization_id, supplier_party_id,
+                       weighbridge_id, vehicle_registration, gross_kilograms,
+                       tare_kilograms, weighed_at
+                FROM axiom.cane_delivery_weighment
+                WHERE tenant_id = ? AND mill_organization_id = ?
+                ORDER BY weighed_at DESC, id
+                LIMIT ? OFFSET ?
+                """, this::map, tenantId, millOrganizationId, size, offset);
+        return new CaneDeliveryPage(items, total, page, size);
+    }
+
+    private void requireMill(UUID tenantId, UUID millOrganizationId) {
+        if (!exists("""
+                SELECT EXISTS (
+                    SELECT 1 FROM axiom.organization
+                    WHERE tenant_id = ? AND id = ?
+                )
+                """, tenantId, millOrganizationId)) {
+            throw new IllegalArgumentException("Mill organization does not exist in this tenant");
+        }
     }
 
     private String requiredVehicleRegistration(String value) {
