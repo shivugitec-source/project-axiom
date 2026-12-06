@@ -24,7 +24,7 @@ const features = [
  ["Database isolation and migration controls","Implemented","Dedicated migrator and migration/role validation are part of the backend foundation.","backend"],
  ["Sugarcane weighment calculation","Implemented","Exact-precision gross, tare and net weighment value object with boundary tests.","backend/axiom-parent/axiom-business"],
  ["Tenant-scoped weighbridge master","Partial","Weighbridge records are persisted with same-tenant mill ownership and forced RLS. Hardware integration and calibration are not delivered.","backend/axiom-parent/axiom-business/src/main/java/io/projectaxiom/sugar"],
- ["Supplier-linked cane delivery record","Partial","Delivery weighments persist with same-tenant supplier and same-mill weighbridge constraints. Local-profile APIs and OIDC permission checks are tested; production profile exposure remains deferred.","backend/axiom-parent/axiom-business/src/main/java/io/projectaxiom/sugar"],
+ ["Supplier-linked cane delivery record","Partial","Delivery weighments persist with same-tenant supplier and same-mill weighbridge constraints. Local-profile APIs include bounded, mill-scoped history pages (default 50, maximum 100); OIDC permission checks are tested and production profile exposure remains deferred.","backend/axiom-parent/axiom-business/src/main/java/io/projectaxiom/sugar"],
  ["Sugar mill operating lifecycle","Planned","Ticket numbering, duplicate prevention, delivery status, acceptance, quality, recovery and settlement require validated mill rules.","Roadmap"],
  ["Operations UI and mobile app","Planned","No production operator frontend or Android client is currently delivered.","Roadmap"],
  ["Production deployment and tenant onboarding","Planned","Production identity-provider setup, tenant provisioning and production runtime deployment remain future work.","Roadmap"]
@@ -35,7 +35,7 @@ const capabilities = [
  ["Identity & access","OIDC/JWT and tenant permission checks"],
  ["Database safeguards","Tenant isolation and restricted migration/runtime roles"],
  ["Schema evolution","Dedicated Flyway migration artifact"],
- ["Sugar domain starter","Exact-precision weighment, tenant-scoped weighbridge and persisted cane delivery record"]
+ ["Sugar domain starter","Exact-precision weighment, tenant-scoped weighbridge, persisted cane delivery and bounded history API"]
 ];
 const modules = [
  ["COMMON","axiom-common","Shared primitives and cross-cutting types."],
@@ -47,7 +47,7 @@ const modules = [
 ];
 const roadmap = [
  ["01 · COMPLETE","Platform foundation","Modular backend, tenant/RLS and OIDC foundations, migration controls and repeatable Backend CI checks."],
- ["02 · COMPLETE","Cane delivery persistence","Weighbridge master, exact-precision persisted weighments, same-tenant/same-mill references and forced RLS; PR #75 merged."],
+ ["02 · COMPLETE","Cane delivery persistence","Weighbridge master, exact-precision persisted weighments, same-tenant/same-mill references, forced RLS and bounded delivery-history pagination; PRs #75 and #148 merged."],
  ["03 · COMPLETE","OIDC permission validation","Read/manage permissions and tenant-context denial paths covered by PostgreSQL-backed HTTP integration tests; PR #76 merged. Controllers remain local-profile-only."],
  ["04 · NEXT","Mill delivery lifecycle requirements","Define ticket identity, duplicate handling, delivery states, audit events and acceptance boundaries with mill operators before adding business rules."],
  ["05 · LATER","Production APIs and operator experience","Enable production profile only after tenant administration, identity-provider onboarding, authorization and operator UI are validated."]
