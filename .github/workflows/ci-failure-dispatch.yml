@@ -19,8 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # SECURITY: workflow_run runs with base-repository privileges. Never checkout,
-      # execute, or download artifacts from the potentially untrusted failed run.
+      # SECURITY: workflow_run has base-repository privileges. Check out only the
+      # trusted default-branch validator; never check out or execute failed-run code.
+      - name: Checkout trusted validator from main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          sparse-checkout: backend/validate-incident-webhook-url.py
+          persist-credentials: false
       - name: Dispatch incident or receiver smoke test
         env:
           AGENT_WEBHOOK_URL: ${{ secrets.AXIOM_AGENT_WEBHOOK_URL }}

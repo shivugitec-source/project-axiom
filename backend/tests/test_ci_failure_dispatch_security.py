@@ -27,9 +27,13 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
         self.assertNotIn("pull-requests: write", self.workflow)
         self.assertNotIn("issues: write", self.workflow)
 
-    def test_untrusted_failed_run_code_and_artifacts_are_never_executed(self):
-        self.assertIn("Never checkout,\n      # execute, or download artifacts", self.workflow)
-        self.assertNotIn("actions/checkout", self.workflow)
+    def test_only_trusted_default_branch_validator_is_checked_out(self):
+        self.assertIn("Checkout trusted validator from main", self.workflow)
+        self.assertIn("uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09", self.workflow)
+        self.assertIn("ref: main", self.workflow)
+        self.assertIn("sparse-checkout: backend/validate-incident-webhook-url.py", self.workflow)
+        self.assertIn("persist-credentials: false", self.workflow)
+        self.assertNotIn("github.event.workflow_run.head_sha", self.workflow)
         self.assertNotIn("download-artifact", self.workflow)
 
     def test_both_secrets_are_required_before_dispatch(self):
