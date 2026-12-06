@@ -538,3 +538,12 @@ test("accepts Backend CI as current-main evidence only when its exact head SHA m
   assert.equal(context.isCurrentMainBackendRun(validRun, null), false);
   assert.equal(context.isCurrentMainBackendRun({ ...validRun, head_sha: "not-a-sha" }, currentSha), false);
 });
+
+
+test("feature inventory identifies the bounded sugar delivery history capability", () => {
+  const { elements } = createDashboardHarness();
+  const inventory = elements.get("feature-table").innerHTML;
+  assert.match(inventory, /bounded, mill-scoped history pages/);
+  assert.match(inventory, /default 50, maximum 100/);
+  assert.match(inventory, /bounded delivery-history pagination/);
+});
