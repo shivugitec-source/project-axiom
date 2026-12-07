@@ -550,5 +550,5 @@ test("feature inventory identifies the bounded sugar delivery history capability
 
 test("requests inherited repository rulesets so visible inventory includes parent rulesets", () => {
   const source = appSource;
-  assert.match(source, /rulesets\\?per_page=100&includes_parents=true/);
+  assert.match(source, /rulesets\?per_page=100&includes_parents=true/);
 });
