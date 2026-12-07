@@ -124,7 +124,7 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("node --test control-center/tests/*.test.cjs", workflow)
 
     def test_ruleset_inventory_is_separate_from_branch_protection(self):
-        self.assertIn('github("rulesets?per_page=100")', self.javascript)
+        self.assertIn('github("rulesets?per_page=100&includes_parents=true")', self.javascript)
         self.assertIn('id="ruleset-status"', self.html)
         self.assertIn('id="ruleset-list"', self.html)
         self.assertIn("function renderRulesetInventory(result)", self.javascript)

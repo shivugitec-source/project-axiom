@@ -114,7 +114,7 @@ test("coalesces overlapping dashboard refreshes into one GitHub request batch", 
     "pulls?state=open&per_page=10": [],
     "": { default_branch: "main" },
     "branches/main": { protected: false },
-    "rulesets?per_page=100": [],
+    "rulesets?per_page=100&includes_parents=true": [],
   };
   const fetchImpl = (url) => {
     calls += 1;
@@ -166,8 +166,8 @@ test("falls back to status and request path when GitHub error JSON is unavailabl
   }));
 
   await assert.rejects(
-    context.github("rulesets?per_page=100"),
-    error => error.message === "GitHub API 502 for rulesets?per_page=100",
+    context.github("rulesets?per_page=100&includes_parents=true"),
+    error => error.message === "GitHub API 502 for rulesets?per_page=100&includes_parents=true",
   );
 });
 
@@ -180,8 +180,8 @@ test("bounds GitHub API error detail before exposing it to the dashboard", async
   }));
 
   await assert.rejects(
-    context.github("rulesets?per_page=100"),
-    error => error.message === `GitHub API 403 for rulesets?per_page=100: ${"x".repeat(240)}`,
+    context.github("rulesets?per_page=100&includes_parents=true"),
+    error => error.message === `GitHub API 403 for rulesets?per_page=100&includes_parents=true: ${"x".repeat(240)}`,
   );
 });
 
@@ -194,7 +194,7 @@ test("surfaces GitHub HTTP failures with status and request path", async () => {
   }));
 
   await assert.rejects(
-    context.github("rulesets?per_page=100"),
+    context.github("rulesets?per_page=100&includes_parents=true"),
     /GitHub API 403 for rulesets\?per_page=100/,
   );
 });
@@ -208,7 +208,7 @@ test("reports malformed workflow-run payloads as unavailable instead of empty", 
     "pulls?state=open&per_page=10": [],
     "": { default_branch: "main" },
     "branches/main": { protected: false },
-    "rulesets?per_page=100": [],
+    "rulesets?per_page=100&includes_parents=true": [],
   };
   const fetchImpl = async url => {
     const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
@@ -239,7 +239,7 @@ test("preserves legitimate empty workflow-run arrays as empty results", async ()
     "pulls?state=open&per_page=10": [],
     "": { default_branch: "main" },
     "branches/main": { protected: false },
-    "rulesets?per_page=100": [],
+    "rulesets?per_page=100&includes_parents=true": [],
   };
   const fetchImpl = async url => {
     const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
@@ -288,7 +288,7 @@ test("reports null and malformed members inside repository collections as unavai
     "pulls?state=open&per_page=10": [],
     "": { default_branch: "main" },
     "branches/main": { protected: false },
-    "rulesets?per_page=100": [],
+    "rulesets?per_page=100&includes_parents=true": [],
   };
   const cases = [
     ["commits?per_page=5", [null]],
@@ -338,7 +338,7 @@ test("rejects null and malformed members inside repository collections", async (
     "pulls?state=open&per_page=10": [],
     "": { default_branch: "main" },
     "branches/main": { protected: false },
-    "rulesets?per_page=100": [],
+    "rulesets?per_page=100&includes_parents=true": [],
   };
   const cases = [
     ["commits?per_page=5", [null]],
@@ -387,7 +387,7 @@ test("reports malformed commit and pull-request collections as unavailable", asy
     "pulls?state=open&per_page=10": [],
     "": { default_branch: "main" },
     "branches/main": { protected: false },
-    "rulesets?per_page=100": [],
+    "rulesets?per_page=100&includes_parents=true": [],
   };
   for (const [requestPath, malformed] of [
     ["commits?per_page=5", { commits: {} }],
@@ -422,7 +422,7 @@ test("reports malformed repository and main-branch metadata as unavailable", asy
     "pulls?state=open&per_page=10": [],
     "": { default_branch: "main" },
     "branches/main": { protected: false },
-    "rulesets?per_page=100": [],
+    "rulesets?per_page=100&includes_parents=true": [],
   };
   for (const [requestPath, malformed] of [
     ["", null],
@@ -465,7 +465,7 @@ test("reports malformed nested required status-check metadata as unavailable", a
     "pulls?state=open&per_page=10": [],
     "": { default_branch: "main" },
     "branches/main": { protected: true, protection: { required_status_checks: { contexts: [] } } },
-    "rulesets?per_page=100": [],
+    "rulesets?per_page=100&includes_parents=true": [],
   };
   const malformed = [
     { required_status_checks: [] },
@@ -504,7 +504,7 @@ test("renders valid required status-check contexts and checks", async () => {
       "pulls?state=open&per_page=10": [],
       "": { default_branch: "main" },
       "branches/main": { protected: true, protection: { required_status_checks } },
-      "rulesets?per_page=100": [],
+      "rulesets?per_page=100&includes_parents=true": [],
     };
     const fetchImpl = async url => {
       const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
@@ -546,4 +546,9 @@ test("feature inventory identifies the bounded sugar delivery history capability
   assert.match(inventory, /bounded, mill-scoped history pages/);
   assert.match(inventory, /default 50, maximum 100/);
   assert.match(elements.get("roadmap-list").innerHTML, /bounded delivery-history pagination/);
+});
+
+test("requests inherited repository rulesets so visible inventory includes parent rulesets", () => {
+  const source = appSource;
+  assert.match(source, /rulesets\?per_page=100&includes_parents=true/);
 });

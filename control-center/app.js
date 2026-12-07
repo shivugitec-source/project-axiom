@@ -130,7 +130,7 @@ async function refresh(){
     github("pulls?state=open&per_page=10"),
     github(""),
     github("branches/main"),
-    github("rulesets?per_page=100")
+    github("rulesets?per_page=100&includes_parents=true")
   ]);
   const [commits,runs,backendRuns,pulls,repo,mainBranch,rulesets] = results;
   const repositoryMetadataValid = repo.status==="fulfilled"
