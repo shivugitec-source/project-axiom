@@ -2,6 +2,7 @@ package io.projectaxiom.bootstrap.sugar;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -107,4 +108,40 @@ class CaneDeliveryPaginationIntegrationTest {
         assertThatThrownBy(() -> new CaneDeliveryPage(java.util.List.of(), 0, 0, 101))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void equalCaptureTimestampsUseStableUuidOrderAcrossPageBoundaries() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        Tenant tenant = organizationService.createTenant("CANE_TIE_" + suffix, "Timestamp Tie Tenant");
+        Organization mill = organizationService.createOrganization(
+                tenant.id(), null, "MILL_TIE_" + suffix, "Timestamp Tie Mill", "LEGAL_ENTITY");
+        Party supplier = partyService.createParty(
+                tenant.id(), PartyType.ORGANIZATION, "Timestamp Tie Supplier", Set.of(PartyRole.SUPPLIER));
+        Weighbridge weighbridge = weighbridgeService.create(
+                tenant.id(), mill.id(), "WB_TIE_" + suffix, "Timestamp Tie Weighbridge");
+        Instant capturedAt = Instant.parse("2026-12-07T00:00:00Z");
+
+        CaneDeliveryWeighment first = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-TI-0001",
+                new BigDecimal("1000"), new BigDecimal("200"), capturedAt);
+        CaneDeliveryWeighment second = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-TI-0002",
+                new BigDecimal("1100"), new BigDecimal("200"), capturedAt);
+        CaneDeliveryWeighment third = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(), "KA-23-TI-0003",
+                new BigDecimal("1200"), new BigDecimal("200"), capturedAt);
+
+        List<String> expected = java.util.stream.Stream.of(first.id(), second.id(), third.id())
+                .map(UUID::toString)
+                .sorted()
+                .toList();
+        List<String> actual = java.util.stream.Stream.concat(
+                deliveryService.listForMillPage(tenant.id(), mill.id(), 0, 2).items().stream(),
+                deliveryService.listForMillPage(tenant.id(), mill.id(), 1, 2).items().stream())
+                .map(item -> item.id().toString())
+                .toList();
+
+        assertThat(actual).containsExactlyElementsOf(expected);
+    }
+
 }
