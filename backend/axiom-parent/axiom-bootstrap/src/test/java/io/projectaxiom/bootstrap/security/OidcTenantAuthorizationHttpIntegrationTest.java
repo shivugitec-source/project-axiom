@@ -174,6 +174,33 @@ class OidcTenantAuthorizationHttpIntegrationTest {
                         .header(TenantContextFilter.TENANT_HEADER, readTenant.id().toString()))
                 .andExpect(status().isOk());
 
+        // The bounded history route must enforce the same tenant-scoped read permission.
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/sugar/cane-deliveries/page", readTenant.id())
+                        .param("millOrganizationId", readMill.id().toString())
+                        .param("page", "0")
+                        .param("size", "25")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, readTenant.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(25));
+
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/sugar/cane-deliveries/page", manageTenant.id())
+                        .param("millOrganizationId", manageMill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, manageTenant.id().toString()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/tenants/{tenantId}/sugar/cane-deliveries/page", noMembershipTenant.id())
+                        .param("millOrganizationId", readMill.id().toString())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                        .header(TenantContextFilter.TENANT_HEADER, noMembershipTenant.id().toString()))
+                .andExpect(status().isForbidden());
+        assertThat(TenantContext.currentTenantId()).isNull();
+
         mockMvc.perform(get("/api/v1/tenants/{tenantId}/weighbridges", manageTenant.id())
                         .param("organizationId", manageMill.id().toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
