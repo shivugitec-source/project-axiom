@@ -72,12 +72,34 @@ class WeighbridgeTest {
     }
 
     @Test
+    void normalizesUnicodeSeparatorWhitespaceForCodeAndName() {
+        Weighbridge valid = validWeighbridge();
+        String nbsp = "\u00A0";
+        String narrowNbsp = "\u202F";
+        Weighbridge normalized = new Weighbridge(
+                valid.id(), valid.tenantId(), valid.organizationId(),
+                nbsp + "WB-01" + narrowNbsp,
+                narrowNbsp + "Main weighbridge" + nbsp,
+                valid.status(), valid.createdAt());
+
+        assertEquals("WB-01", normalized.code());
+        assertEquals("Main weighbridge", normalized.name());
+        assertThrows(IllegalArgumentException.class, () -> new Weighbridge(
+                valid.id(), valid.tenantId(), valid.organizationId(),
+                nbsp + narrowNbsp, valid.name(), valid.status(), valid.createdAt()));
+        assertThrows(IllegalArgumentException.class, () -> new Weighbridge(
+                valid.id(), valid.tenantId(), valid.organizationId(),
+                valid.code(), nbsp + narrowNbsp, valid.status(), valid.createdAt()));
+    }
+
+    @Test
     void rejectsStatusesOutsideTheDatabaseConstraint() {
         Weighbridge valid = validWeighbridge();
         assertThrows(IllegalArgumentException.class, () -> new Weighbridge(
                 valid.id(), valid.tenantId(), valid.organizationId(), valid.code(),
                 valid.name(), "PENDING", valid.createdAt()));
     }
+
     @Test
     void countsSupplementaryUnicodeLettersAsSingleDatabaseCharacters() {
         Weighbridge valid = validWeighbridge();
@@ -98,5 +120,4 @@ class WeighbridgeTest {
                 valid.id(), valid.tenantId(), valid.organizationId(),
                 valid.code(), supplementaryLetter.repeat(161), valid.status(), valid.createdAt()));
     }
-
 }
