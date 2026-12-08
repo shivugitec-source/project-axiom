@@ -21,8 +21,8 @@ public class WeighbridgeService {
     @Transactional
     public Weighbridge create(UUID tenantId, UUID organizationId, String code, String name) {
         establishTenant(tenantId);
-        String normalizedCode = requiredText(code, "code", 64);
-        String normalizedName = requiredText(name, "name", 160);
+        String normalizedCode = Weighbridge.normalizeRequiredText(code, "code", 64);
+        String normalizedName = Weighbridge.normalizeRequiredText(name, "name", 160);
         if (!exists("""
                 SELECT EXISTS (
                     SELECT 1 FROM axiom.organization
@@ -65,15 +65,6 @@ public class WeighbridgeService {
 
     private boolean exists(String sql, UUID tenantId, UUID id) {
         return Boolean.TRUE.equals(jdbc.queryForObject(sql, Boolean.class, tenantId, id));
-    }
-
-    private String requiredText(String value, String field, int maxLength) {
-        String normalized = value == null ? null : value.trim();
-        if (normalized == null || normalized.isBlank()
-                || normalized.codePointCount(0, normalized.length()) > maxLength) {
-            throw new IllegalArgumentException(field + " must contain 1 to " + maxLength + " characters");
-        }
-        return normalized;
     }
 
     private void establishTenant(UUID tenantId) {
