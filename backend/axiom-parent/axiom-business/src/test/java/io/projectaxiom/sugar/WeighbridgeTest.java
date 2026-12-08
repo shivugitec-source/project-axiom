@@ -76,20 +76,22 @@ class WeighbridgeTest {
         Weighbridge valid = validWeighbridge();
         String nbsp = "\u00A0";
         String narrowNbsp = "\u202F";
+        String emSpace = "\u2003";
+        String ideographicSpace = "\u3000";
         Weighbridge normalized = new Weighbridge(
                 valid.id(), valid.tenantId(), valid.organizationId(),
-                nbsp + "WB-01" + narrowNbsp,
-                narrowNbsp + "Main weighbridge" + nbsp,
+                emSpace + "WB-01" + nbsp,
+                ideographicSpace + "Main weighbridge" + narrowNbsp,
                 valid.status(), valid.createdAt());
 
         assertEquals("WB-01", normalized.code());
         assertEquals("Main weighbridge", normalized.name());
         assertThrows(IllegalArgumentException.class, () -> new Weighbridge(
                 valid.id(), valid.tenantId(), valid.organizationId(),
-                nbsp + narrowNbsp, valid.name(), valid.status(), valid.createdAt()));
+                emSpace + nbsp, valid.name(), valid.status(), valid.createdAt()));
         assertThrows(IllegalArgumentException.class, () -> new Weighbridge(
                 valid.id(), valid.tenantId(), valid.organizationId(),
-                valid.code(), nbsp + narrowNbsp, valid.status(), valid.createdAt()));
+                valid.code(), ideographicSpace + narrowNbsp, valid.status(), valid.createdAt()));
     }
 
     @Test
