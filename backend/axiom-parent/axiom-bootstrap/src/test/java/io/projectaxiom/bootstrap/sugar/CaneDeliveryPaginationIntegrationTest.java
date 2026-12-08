@@ -2,6 +2,7 @@ package io.projectaxiom.bootstrap.sugar;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -105,6 +106,10 @@ class CaneDeliveryPaginationIntegrationTest {
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new CaneDeliveryPage(java.util.List.of(), -1, 0, 10))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new CaneDeliveryPage(java.util.List.of(), 0, -1, 10))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new CaneDeliveryPage(java.util.List.of(), 0, 0, 0))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new CaneDeliveryPage(java.util.List.of(), 0, 0, 101))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new CaneDeliveryPage(
@@ -117,8 +122,13 @@ class CaneDeliveryPaginationIntegrationTest {
                 java.util.List.of(deliveryRecord(), deliveryRecord()), 2, 0, 1))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        assertThat(new CaneDeliveryPage(java.util.List.of(deliveryRecord()), 1, 0, 1).items())
-                .hasSize(1);
+        CaneDeliveryWeighment record = deliveryRecord();
+        List<CaneDeliveryWeighment> source = new ArrayList<>(List.of(record));
+        CaneDeliveryPage page = new CaneDeliveryPage(source, 1, 0, 1);
+        source.clear();
+        assertThat(page.items()).containsExactly(record);
+        assertThatThrownBy(() -> page.items().add(deliveryRecord()))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     private CaneDeliveryWeighment deliveryRecord() {
