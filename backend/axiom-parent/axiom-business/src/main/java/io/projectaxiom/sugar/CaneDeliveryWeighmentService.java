@@ -12,6 +12,7 @@ import java.util.UUID;
 import io.projectaxiom.common.TenantContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -101,7 +102,7 @@ public class CaneDeliveryWeighmentService {
      * Returns a bounded page without changing the existing unpaged local-profile API.
      * Ordering is identical to listForMill: newest capture first, UUID as a stable tie-breaker.
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public CaneDeliveryPage listForMillPage(UUID tenantId, UUID millOrganizationId, int page, int size) {
         if (page < 0) {
             throw new IllegalArgumentException("Page index cannot be negative");
