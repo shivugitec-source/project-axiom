@@ -79,8 +79,8 @@ class CaneDeliveryWeighmentTest {
                 valid.weighment(), valid.weighedAt());
         assertEquals("KA-23-AB-1234", unicodePadded.vehicleRegistration());
 
-        String nonBreakingSpace = "\\u00A0";
-        String narrowNonBreakingSpace = "\\u202F";
+        String nonBreakingSpace = "\u00A0";
+        String narrowNonBreakingSpace = "\u202F";
         CaneDeliveryWeighment nonBreakingPadded = new CaneDeliveryWeighment(
                 valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
                 valid.weighbridgeId(), nonBreakingSpace + "KA-23-AB-1234" + narrowNonBreakingSpace,

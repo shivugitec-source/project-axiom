@@ -65,5 +65,4 @@ public record CaneDeliveryWeighment(
     private static boolean isUnicodeWhitespace(int codePoint) {
         return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
-    }
 }
