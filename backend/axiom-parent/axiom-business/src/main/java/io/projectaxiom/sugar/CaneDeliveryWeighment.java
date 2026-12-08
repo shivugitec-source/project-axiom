@@ -29,13 +29,40 @@ public record CaneDeliveryWeighment(
         Objects.requireNonNull(weighbridgeId, "weighbridgeId");
         Objects.requireNonNull(weighment, "weighment");
         Objects.requireNonNull(weighedAt, "weighedAt");
-        String normalizedRegistration = vehicleRegistration == null ? null : vehicleRegistration.strip();
-        if (normalizedRegistration == null || normalizedRegistration.isBlank()) {
+        vehicleRegistration = normalizeVehicleRegistration(vehicleRegistration);
+    }
+
+    static String normalizeVehicleRegistration(String value) {
+        if (value == null) {
             throw new IllegalArgumentException("Vehicle registration is required");
         }
-        vehicleRegistration = normalizedRegistration;
-        if (vehicleRegistration.codePointCount(0, vehicleRegistration.length()) > 32) {
+        int start = 0;
+        int end = value.length();
+        while (start < end) {
+            int codePoint = value.codePointAt(start);
+            if (!isUnicodeWhitespace(codePoint)) {
+                break;
+            }
+            start += Character.charCount(codePoint);
+        }
+        while (start < end) {
+            int codePoint = value.codePointBefore(end);
+            if (!isUnicodeWhitespace(codePoint)) {
+                break;
+            }
+            end -= Character.charCount(codePoint);
+        }
+        String normalized = value.substring(start, end);
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("Vehicle registration is required");
+        }
+        if (normalized.codePointCount(0, normalized.length()) > 32) {
             throw new IllegalArgumentException("Vehicle registration must contain 1 to 32 characters");
         }
+        return normalized;
+    }
+
+    private static boolean isUnicodeWhitespace(int codePoint) {
+        return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
 }

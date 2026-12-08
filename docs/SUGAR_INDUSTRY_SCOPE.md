@@ -24,7 +24,7 @@ Build the first sugar-mill operational workflow incrementally, beginning with su
 - OIDC HTTP integration tests validate read/manage permission checks, membership and tenant-context denial paths while the local profile is configured with OIDC and development bypass disabled.
 
 ### Capture-time normalization and validation
-- Registration trims leading and trailing whitespace from the vehicle-registration value and requires 1–32 Unicode code points after trimming. The same limit is enforced by the domain model and service boundary; supplementary Unicode characters count as one code point.
+- Registration trims leading and trailing Unicode whitespace, including separator spaces such as non-breaking space, from the vehicle-registration value and requires 1–32 Unicode code points after trimming. The same normalization and limit are enforced by the domain model and service boundary; supplementary Unicode characters count as one code point. Internal characters are preserved; registration text is not otherwise canonicalized.
 - Gross and tare values are validated by the shared `Weighment` value object before persistence. Database constraints independently reject negative values, tare above gross, and blank vehicle registration when writes bypass the service.
 - A capture timestamp is mandatory. The service stores the supplied instant as an explicit UTC offset timestamp; it does not infer a local time zone or rewrite the instant.
 - The current implementation does not uppercase or otherwise canonicalize registration text, and it does not establish a duplicate-vehicle or duplicate-ticket policy. Those remain mill requirements, not assumptions of this record-capture layer.

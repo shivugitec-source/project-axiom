@@ -34,7 +34,7 @@ public class CaneDeliveryWeighmentService {
             BigDecimal tareKilograms,
             Instant weighedAt) {
         establishTenant(tenantId);
-        String vehicle = requiredVehicleRegistration(vehicleRegistration);
+        String vehicle = CaneDeliveryWeighment.normalizeVehicleRegistration(vehicleRegistration);
         Weighment weighment = new Weighment(grossKilograms, tareKilograms);
         if (weighedAt == null) {
             throw new IllegalArgumentException("weighedAt is required");
@@ -138,15 +138,6 @@ public class CaneDeliveryWeighmentService {
                 """, tenantId, millOrganizationId)) {
             throw new IllegalArgumentException("Mill organization does not exist in this tenant");
         }
-    }
-
-    private String requiredVehicleRegistration(String value) {
-        String normalized = value == null ? null : value.strip();
-        if (normalized == null || normalized.isBlank()
-                || normalized.codePointCount(0, normalized.length()) > 32) {
-            throw new IllegalArgumentException("Vehicle registration must contain 1 to 32 characters");
-        }
-        return normalized;
     }
 
     private boolean exists(String sql, UUID tenantId, UUID entityId) {
