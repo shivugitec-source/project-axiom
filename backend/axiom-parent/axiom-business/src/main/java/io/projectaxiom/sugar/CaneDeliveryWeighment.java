@@ -29,7 +29,7 @@ public record CaneDeliveryWeighment(
         Objects.requireNonNull(weighbridgeId, "weighbridgeId");
         Objects.requireNonNull(weighment, "weighment");
         Objects.requireNonNull(weighedAt, "weighedAt");
-        String normalizedRegistration = vehicleRegistration == null ? null : vehicleRegistration.trim();
+        String normalizedRegistration = vehicleRegistration == null ? null : vehicleRegistration.strip();
         if (normalizedRegistration == null || normalizedRegistration.isBlank()) {
             throw new IllegalArgumentException("Vehicle registration is required");
         }

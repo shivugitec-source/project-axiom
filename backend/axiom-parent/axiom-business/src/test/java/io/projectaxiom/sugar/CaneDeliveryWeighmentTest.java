@@ -72,6 +72,17 @@ class CaneDeliveryWeighmentTest {
                 valid.weighbridgeId(), "  KA-23-AB-1234  ", valid.weighment(), valid.weighedAt());
         assertEquals("KA-23-AB-1234", normalized.vehicleRegistration());
 
+        String unicodeSpace = "\u2003";
+        CaneDeliveryWeighment unicodePadded = new CaneDeliveryWeighment(
+                valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
+                valid.weighbridgeId(), unicodeSpace + "KA-23-AB-1234" + unicodeSpace,
+                valid.weighment(), valid.weighedAt());
+        assertEquals("KA-23-AB-1234", unicodePadded.vehicleRegistration());
+        assertThrows(IllegalArgumentException.class, () -> new CaneDeliveryWeighment(
+                valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
+                valid.weighbridgeId(), unicodeSpace + unicodeSpace,
+                valid.weighment(), valid.weighedAt()));
+
         assertDoesNotThrow(() -> new CaneDeliveryWeighment(
                 valid.id(), valid.tenantId(), valid.millOrganizationId(), valid.supplierPartyId(),
                 valid.weighbridgeId(), "A".repeat(32), valid.weighment(), valid.weighedAt()));

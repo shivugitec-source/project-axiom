@@ -306,6 +306,12 @@ class CaneDeliveryPersistenceIntegrationTest {
         assertThat(delivery.vehicleRegistration().codePointCount(0, delivery.vehicleRegistration().length()))
                 .isEqualTo(32);
 
+        CaneDeliveryWeighment unicodePadded = deliveryService.register(
+                tenant.id(), mill.id(), supplier.id(), weighbridge.id(),
+                "\u2003KA-23-UN-0001\u2003", new BigDecimal("100"), new BigDecimal("10"),
+                Instant.parse("2026-12-01T01:00:01Z"));
+        assertThat(unicodePadded.vehicleRegistration()).isEqualTo("KA-23-UN-0001");
+
         assertThatThrownBy(() -> deliveryService.register(
                 tenant.id(), mill.id(), supplier.id(), weighbridge.id(), supplementaryLetter.repeat(33),
                 new BigDecimal("100"), new BigDecimal("10"), Instant.parse("2026-12-01T01:00:00Z")))
