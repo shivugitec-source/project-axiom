@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -129,6 +131,18 @@ class CaneDeliveryPaginationIntegrationTest {
         assertThat(page.items()).containsExactly(record);
         assertThatThrownBy(() -> page.items().add(deliveryRecord()))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+
+    @Test
+    void pageCountAndRowsUseOneRepeatableReadSnapshot() throws Exception {
+        var listMethod = CaneDeliveryWeighmentService.class.getMethod(
+                "listForMillPage", UUID.class, UUID.class, int.class, int.class);
+        Transactional transaction = listMethod.getAnnotation(Transactional.class);
+
+        assertThat(transaction).isNotNull();
+        assertThat(transaction.readOnly()).isTrue();
+        assertThat(transaction.isolation()).isEqualTo(Isolation.REPEATABLE_READ);
     }
 
     private CaneDeliveryWeighment deliveryRecord() {
