@@ -17,7 +17,8 @@ public record CaneDeliveryPage(
         int size) {
     public CaneDeliveryPage {
         items = List.copyOf(items);
-        if (totalElements < 0 || page < 0 || size < 1 || size > 100) {
+        if (totalElements < 0 || page < 0 || size < 1 || size > 100
+                || items.size() > size || items.size() > totalElements) {
             throw new IllegalArgumentException("Invalid cane delivery page metadata");
         }
     }

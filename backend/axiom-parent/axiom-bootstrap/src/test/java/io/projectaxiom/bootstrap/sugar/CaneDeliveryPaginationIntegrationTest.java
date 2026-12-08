@@ -107,6 +107,26 @@ class CaneDeliveryPaginationIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new CaneDeliveryPage(java.util.List.of(), 0, 0, 101))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new CaneDeliveryPage(
+                java.util.List.of(deliveryRecord()), 0, 0, 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new CaneDeliveryPage(
+                java.util.List.of(deliveryRecord(), deliveryRecord()), 1, 0, 2))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new CaneDeliveryPage(
+                java.util.List.of(deliveryRecord(), deliveryRecord()), 2, 0, 1))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(new CaneDeliveryPage(java.util.List.of(deliveryRecord()), 1, 0, 1).items())
+                .hasSize(1);
+    }
+
+    private CaneDeliveryWeighment deliveryRecord() {
+        return new CaneDeliveryWeighment(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), "KA-23-PG-TEST", new io.projectaxiom.sugar.Weighment(
+                        new BigDecimal("1000"), new BigDecimal("200")),
+                Instant.parse("2026-12-07T00:00:00Z"));
     }
 
     @Test
