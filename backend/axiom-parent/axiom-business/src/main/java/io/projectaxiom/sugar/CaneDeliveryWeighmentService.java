@@ -141,7 +141,7 @@ public class CaneDeliveryWeighmentService {
     }
 
     private String requiredVehicleRegistration(String value) {
-        String normalized = value == null ? null : value.trim();
+        String normalized = value == null ? null : value.strip();
         if (normalized == null || normalized.isBlank()
                 || normalized.codePointCount(0, normalized.length()) > 32) {
             throw new IllegalArgumentException("Vehicle registration must contain 1 to 32 characters");
