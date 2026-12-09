@@ -552,3 +552,39 @@ test("requests inherited repository rulesets so visible inventory includes paren
   const source = appSource;
   assert.match(source, /rulesets\?per_page=100&includes_parents=true/);
 });
+
+
+test("reports classic protection as disabled without inferring effective ruleset enforcement", async () => {
+  const payloads = {
+    "commits?per_page=5": [],
+    "actions/runs?per_page=8": { workflow_runs: [] },
+    "actions/workflows/backend-ci.yml/runs?branch=main&per_page=1": { workflow_runs: [] },
+    "pulls?state=open&per_page=10": [],
+    "": { default_branch: "main" },
+    "branches/main": {
+      protected: false,
+      protection: { enabled: false, required_status_checks: { enforcement_level: "off", contexts: [], checks: [] } },
+    },
+    "rulesets?per_page=100&includes_parents=true": [{
+      name: "Example visible ruleset",
+      target: "branch",
+      enforcement: "active",
+      rules: [{ type: "required_status_checks" }],
+    }],
+  };
+  const fetchImpl = async url => {
+    const requestPath = url.replace("https://api.github.com/repos/shivugitec-source/project-axiom/", "");
+    assert.ok(Object.prototype.hasOwnProperty.call(payloads, requestPath), `unexpected GitHub request: ${url}`);
+    return { ok: true, json: async () => payloads[requestPath] };
+  };
+  const { elements } = createDashboardHarness(fetchImpl);
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(elements.get("branch-protection-status").textContent, "Classic protection disabled");
+  assert.equal(elements.get("branch-protection-status").className, "protection-state warning");
+  assert.match(elements.get("branch-protection-detail").textContent, /classic protection is disabled for main/i);
+  assert.match(elements.get("branch-protection-detail").textContent, /does not infer effective enforcement/i);
+  assert.equal(elements.get("ruleset-status").textContent, "1 visible ruleset(s)");
+  assert.match(elements.get("ruleset-list").innerHTML, /Example visible ruleset/);
+});
