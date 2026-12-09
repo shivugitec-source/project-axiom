@@ -73,11 +73,16 @@ class CaneDeliveryPaginationIntegrationTest {
         CaneDeliveryPage page0 = deliveryService.listForMillPage(tenant.id(), mill.id(), 0, 2);
         CaneDeliveryPage page1 = deliveryService.listForMillPage(tenant.id(), mill.id(), 1, 2);
         CaneDeliveryPage page2 = deliveryService.listForMillPage(tenant.id(), mill.id(), 2, 2);
+        CaneDeliveryPage maximumPage = deliveryService.listForMillPage(
+                tenant.id(), mill.id(), Integer.MAX_VALUE, 100);
 
         assertThat(page0.items()).extracting(CaneDeliveryWeighment::id)
                 .containsExactly(third.id(), second.id());
         assertThat(page1.items()).extracting(CaneDeliveryWeighment::id).containsExactly(first.id());
         assertThat(page2.items()).isEmpty();
+        assertThat(maximumPage.items()).isEmpty();
+        assertThat(maximumPage.totalElements()).isEqualTo(3);
+        assertThat(maximumPage.page()).isEqualTo(Integer.MAX_VALUE);
         assertThat(page0.totalElements()).isEqualTo(3);
         assertThat(page1.totalElements()).isEqualTo(3);
         assertThat(page0.page()).isZero();
