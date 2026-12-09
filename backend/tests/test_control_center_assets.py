@@ -95,7 +95,7 @@ class ControlCenterAssetTests(unittest.TestCase):
         self.assertIn("GitHub confirms classic protection is disabled for main.", self.javascript)
         self.assertIn("this dashboard does not infer effective enforcement", self.javascript)
         self.assertIn("GitHub confirms classic protection is disabled for main.", self.javascript)
-        self.assertIn("effective enforcement is not inferred from inventory visibility.", self.javascript)
+        self.assertIn("this dashboard does not infer effective enforcement from inventory visibility.", self.javascript)
         self.assertIn("Ruleset inventory is shown separately.", self.javascript)
         self.assertIn("branch.protection?.required_status_checks", self.javascript)
         self.assertIn("required?.contexts ?? required?.checks?.map(check => check.context) ?? []", self.javascript)
