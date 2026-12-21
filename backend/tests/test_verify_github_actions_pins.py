@@ -37,7 +37,7 @@ class VerifyGitHubActionsPinsTests(unittest.TestCase):
 
     def test_accepts_exact_least_privilege_permissions_for_control_center_deployment(self) -> None:
         self.write_workflow(
-            "deploy-control-center.yml",
+            ".github/workflows/deploy-control-center.yml",
             "permissions:\n  contents: read\n  pages: write\n  id-token: write\n"
             "jobs:\n  deploy:\n    runs-on: ubuntu-latest\n",
             include_default_permissions=False,
@@ -46,7 +46,7 @@ class VerifyGitHubActionsPinsTests(unittest.TestCase):
 
     def test_rejects_extra_permission_scopes_for_control_center_deployment(self) -> None:
         self.write_workflow(
-            "deploy-control-center.yml",
+            ".github/workflows/deploy-control-center.yml",
             "permissions:\n  contents: read\n  pages: write\n  id-token: write\n  actions: write\n"
             "jobs:\n  deploy:\n    runs-on: ubuntu-latest\n",
             include_default_permissions=False,
