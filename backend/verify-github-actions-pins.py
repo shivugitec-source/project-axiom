@@ -654,8 +654,8 @@ def workflow_permissions_are_read_only(lines: list[str], workflow_file: Path) ->
         entries.append((raw_child_key, decoded_child_key or "", child_value))
     if entries != expected_permissions:
         violations.append(
-            f"{workflow_file}:{permissions_index + 1}: workflow permissions must exactly match "
-            f"the least-privilege allowlist for {workflow_file.name}: {expected_permissions!r}"
+            f"{workflow_file}:{permissions_index + 1}: only the literal contents: read workflow permission is allowed "
+            f"except for the exact least-privilege allowlist for {workflow_file.name}: {expected_permissions!r}"
         )
     return violations
 
