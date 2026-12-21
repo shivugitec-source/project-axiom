@@ -174,12 +174,12 @@ async function refresh(){
     const branch = mainBranch.value;
     const required = branch.protection?.required_status_checks;
     const contexts = required?.contexts ?? required?.checks?.map(check => check.context) ?? [];
-    $("branch-protection-status").textContent = branch.protected ? "Classic protection enabled" : "No classic branch protection";
+    $("branch-protection-status").textContent = branch.protected ? "Classic protection enabled" : "Classic protection disabled";
     $("branch-protection-detail").textContent = branch.protected
       ? (contexts.length
           ? `Required checks: ${contexts.join(", ")}`
           : "Classic branch protection is enabled; required status checks were not reported. Ruleset inventory is shown separately.")
-      : "GitHub reports no classic branch protection for main. Ruleset inventory is shown separately; effective enforcement is not inferred from inventory visibility.";
+      : "GitHub confirms classic protection is disabled for main. Visible rulesets are listed separately; this dashboard does not infer effective enforcement from inventory visibility.";
     $("branch-protection-status").className = branch.protected ? "protection-state good" : "protection-state warning";
   } else {
     $("branch-protection-status").textContent = "Unavailable";
