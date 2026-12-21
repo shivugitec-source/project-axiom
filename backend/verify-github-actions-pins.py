@@ -626,7 +626,7 @@ def workflow_permissions_are_read_only(lines: list[str], workflow_file: Path) ->
 
     expected_permissions = (
         [("contents", "contents", "read"), ("pages", "pages", "write"), ("id-token", "id-token", "write")]
-        if workflow_file.name == "deploy-control-center.yml"
+        if workflow_file.relative_to(workflow_directory).as_posix() == "deploy-control-center.yml"
         else [("contents", "contents", "read")]
     )
     entries: list[tuple[str, str, str]] = []
