@@ -35,6 +35,25 @@ class VerifyGitHubActionsPinsTests(unittest.TestCase):
         self.write_workflow("ci.yml", "jobs:\n  build:\n    runs-on: ubuntu-latest\n")
         self.assertEqual([], VERIFIER.verify_workflows(self.workflow_directory))
 
+    def test_accepts_exact_least_privilege_permissions_for_control_center_deployment(self) -> None:
+        self.write_workflow(
+            ".github/workflows/deploy-control-center.yml",
+            "permissions:\n  contents: read\n  pages: write\n  id-token: write\n"
+            "jobs:\n  deploy:\n    runs-on: ubuntu-latest\n",
+            include_default_permissions=False,
+        )
+        self.assertEqual([], VERIFIER.verify_workflows(self.workflow_directory))
+
+    def test_rejects_extra_permission_scopes_for_control_center_deployment(self) -> None:
+        self.write_workflow(
+            ".github/workflows/deploy-control-center.yml",
+            "permissions:\n  contents: read\n  pages: write\n  id-token: write\n  actions: write\n"
+            "jobs:\n  deploy:\n    runs-on: ubuntu-latest\n",
+            include_default_permissions=False,
+        )
+        errors = VERIFIER.verify_workflows(self.workflow_directory)
+        self.assertTrue(any("least-privilege allowlist" in error for error in errors))
+
     def test_rejects_missing_workflow_permissions(self) -> None:
         self.write_workflow(
             "ci.yml",

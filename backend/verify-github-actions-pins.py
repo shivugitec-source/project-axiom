@@ -624,6 +624,11 @@ def workflow_permissions_are_read_only(lines: list[str], workflow_file: Path) ->
         )
         return violations
 
+    expected_permissions = (
+        [("contents", "contents", "read"), ("pages", "pages", "write"), ("id-token", "id-token", "write")]
+        if workflow_file.as_posix().endswith("/.github/workflows/deploy-control-center.yml")
+        else [("contents", "contents", "read")]
+    )
     entries: list[tuple[str, str, str]] = []
     for candidate_index in range(permissions_index + 1, len(lines)):
         candidate = strip_yaml_comment(lines[candidate_index])
@@ -647,14 +652,10 @@ def workflow_permissions_are_read_only(lines: list[str], workflow_file: Path) ->
         decoded_child_key = decode_yaml_mapping_key(raw_child_key)
         child_value = child_match.group("value").strip()
         entries.append((raw_child_key, decoded_child_key or "", child_value))
-        if (raw_child_key, decoded_child_key, child_value) != ("contents", "contents", "read"):
-            violations.append(
-                f"{workflow_file}:{candidate_index + 1}: only the literal contents: read workflow permission is allowed"
-            )
-
-    if len(entries) != 1:
+    if entries != expected_permissions:
         violations.append(
-            f"{workflow_file}:{permissions_index + 1}: workflow permissions must contain exactly one contents: read entry"
+            f"{workflow_file}:{permissions_index + 1}: only the literal contents: read workflow permission is allowed "
+            f"except for the exact least-privilege allowlist for {workflow_file.name}: {expected_permissions!r}"
         )
     return violations
 
