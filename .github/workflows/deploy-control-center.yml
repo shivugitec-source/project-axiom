@@ -1,0 +1,51 @@
+name: Deploy Axiom Control Center
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "control-center/**"
+      - ".github/workflows/deploy-control-center.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate dashboard entry point
+        run: |
+          test -s control-center/index.html
+          test -s control-center/app.js
+          test -s control-center/styles.css
+          grep -q 'id="view-overview"' control-center/index.html
+          grep -q 'function refresh()' control-center/app.js
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload static dashboard
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: control-center
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
