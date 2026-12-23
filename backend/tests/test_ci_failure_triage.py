@@ -1,11 +1,16 @@
 """Unit tests for safe CI failure triage."""
+import importlib.util
 import unittest
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from ci_failure_triage import classify, extract_failed_steps, report
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("ci_failure_triage", ROOT / "ci-failure-triage.py")
+assert SPEC is not None and SPEC.loader is not None
+TRIAGE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(TRIAGE)
+classify = TRIAGE.classify
+extract_failed_steps = TRIAGE.extract_failed_steps
+report = TRIAGE.report
 
 
 class CiFailureTriageTests(unittest.TestCase):
