@@ -24,7 +24,7 @@ def verify(root: Path = ROOT) -> list[str]:
         errors.append("API image must not reference migration credentials")
     if "AXIOM_DB_PASSWORD" in migrator:
         errors.append("migrator image must not reference runtime credentials")
-    if "AXIOM_JAVA_RUNTIME_IMAGE: " + "$" + "{AXIOM_JAVA_RUNTIME_IMAGE:?" not in compose:
+    if "JAVA_RUNTIME_IMAGE: " + "$" + "{AXIOM_JAVA_RUNTIME_IMAGE:?" not in compose:
         errors.append("Compose must require an explicit runtime image")
     if "digest-pinned Java 21 runtime image" not in compose:
         errors.append("Compose must document the digest-pinned Java 21 image requirement")
