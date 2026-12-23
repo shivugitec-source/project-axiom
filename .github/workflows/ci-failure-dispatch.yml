@@ -105,6 +105,7 @@ jobs:
             --arg pr_number "${PR_NUMBER:-}" \
             '{event_type:$event, repository:$repository, workflow:$workflow, run_id:$run_id, run_attempt:$run_attempt, head_sha:$head_sha, head_branch:$head_branch, event_name:$event_name, run_url:$run_url, actor:$actor, pull_request_number:$pr_number}')
           idempotency_key="${GH_REPO}:${RUN_ID}:${RUN_ATTEMPT}:${event_type}"
+          # Retry only transient transport/HTTP failures; permanent 4xx responses are not retried.
           curl --silent --show-error --fail --output /dev/null \
             --write-out 'Incident receiver HTTP %{http_code}\\n' \
             --proto '=https' --tlsv1.2 --retry 3 --max-time 20 \
@@ -112,4 +113,8 @@ jobs:
             --header "Authorization: Bearer ${AGENT_WEBHOOK_TOKEN}" \
             --header "Content-Type: application/json" \
             --header "Idempotency-Key: ${idempotency_key}" --data "${payload}"
-          echo "Incident event accepted by configured receiver."
+          if [[ "${SMOKE_TEST}" == "true" ]]; then
+            echo "Receiver smoke test accepted; it must not enqueue a repair for axiom.ci.failure.test."
+          else
+            echo "Incident event accepted by configured receiver."
+          fi
