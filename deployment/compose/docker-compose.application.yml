@@ -1,3 +1,4 @@
+# Local application overlay; AXIOM_JAVA_RUNTIME_IMAGE must be a digest-pinned Java 21 runtime image.
 services:
   axiom-migrator:
     profiles: ["application"]
