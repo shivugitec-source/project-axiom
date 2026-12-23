@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -14,13 +15,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  local-triage:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted triage code from main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          sparse-checkout: backend/ci-failure-triage.py
+          persist-credentials: false
+      - name: Fetch failed-run metadata and logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view "${RUN_ID}" --repo "${GH_REPO}" \
+            --json jobs,headSha,headBranch,workflowName,url,conclusion > run-metadata.json
+          # Logs are untrusted. Keep them on the ephemeral runner only.
+          gh run view "${RUN_ID}" --repo "${GH_REPO}" --log-failed > failed-run.log
+      - name: Publish safe deterministic triage summary
+        run: |
+          python3 backend/ci-failure-triage.py \
+            --metadata run-metadata.json \
+            --logs failed-run.log \
+            --output "${GITHUB_STEP_SUMMARY}"
+      - name: Remove temporary untrusted logs
+        if: always()
+        run: rm -f failed-run.log run-metadata.json
+
   dispatch:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # SECURITY: workflow_run has base-repository privileges. Check out only the
-      # trusted default-branch validator; never check out or execute failed-run code.
+      # Never check out or execute code from the failed workflow.
       - name: Checkout trusted validator from main
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -53,7 +86,7 @@ jobs:
             message="Incident receiver is not configured; no engineering agent was awakened. Configure AXIOM_AGENT_WEBHOOK_URL and AXIOM_AGENT_WEBHOOK_TOKEN to enable dispatch."
             echo "::warning::${message}"
             if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-              printf '### Incident dispatch not configured\n\n%s\n' "${message}" >> "${GITHUB_STEP_SUMMARY}"
+              printf '### Incident dispatch not configured\\n\\n%s\\n' "${message}" >> "${GITHUB_STEP_SUMMARY}"
             fi
             exit 0
           fi
@@ -62,40 +95,31 @@ jobs:
             exit 1
           fi
           python3 backend/validate-incident-webhook-url.py "${AGENT_WEBHOOK_URL}"
-
-          if [[ "${SMOKE_TEST}" == "true" ]]; then
-            event_type="axiom.ci.failure.test"
-          else
-            event_type="axiom.ci.failure"
-          fi
-
+          if [[ "${SMOKE_TEST}" == "true" ]]; then event_type="axiom.ci.failure.test"; else event_type="axiom.ci.failure"; fi
           payload=$(jq -n \
-            --arg event "${event_type}" \
-            --arg repository "${GH_REPO}" \
-            --arg workflow "${WORKFLOW_NAME}" \
-            --arg run_id "${RUN_ID}" \
-            --arg run_attempt "${RUN_ATTEMPT}" \
-            --arg head_sha "${HEAD_SHA}" \
-            --arg head_branch "${HEAD_BRANCH}" \
-            --arg event_name "${EVENT_NAME}" \
-            --arg run_url "${RUN_URL}" \
-            --arg actor "${ACTOR}" \
+            --arg event "${event_type}" --arg repository "${GH_REPO}" \
+            --arg workflow "${WORKFLOW_NAME}" --arg run_id "${RUN_ID}" \
+            --arg run_attempt "${RUN_ATTEMPT}" --arg head_sha "${HEAD_SHA}" \
+            --arg head_branch "${HEAD_BRANCH}" --arg event_name "${EVENT_NAME}" \
+            --arg run_url "${RUN_URL}" --arg actor "${ACTOR}" \
             --arg pr_number "${PR_NUMBER:-}" \
             '{event_type:$event, repository:$repository, workflow:$workflow, run_id:$run_id, run_attempt:$run_attempt, head_sha:$head_sha, head_branch:$head_branch, event_name:$event_name, run_url:$run_url, actor:$actor, pull_request_number:$pr_number}')
           idempotency_key="${GH_REPO}:${RUN_ID}:${RUN_ATTEMPT}:${event_type}"
-          # Retry only curl's transient transport/HTTP failures. Do not retry
-          # permanent receiver responses such as 400, 401, 403, or 404.
+          # Retry only transient transport/HTTP failures; permanent 4xx responses are not retried.
+          # Retry only transient transport/HTTP failures; permanent 4xx responses are not retried.
           curl --silent --show-error --fail --output /dev/null \
-            --write-out 'Incident receiver HTTP %{http_code}\n' \
-            --proto '=https' --tlsv1.2 \
-            --retry 3 --max-time 20 \
+            --write-out 'Incident receiver HTTP %{http_code}\\n' \
+            --proto '=https' --tlsv1.2 --retry 3 --max-time 20 \
             --request POST "${AGENT_WEBHOOK_URL}" \
             --header "Authorization: Bearer ${AGENT_WEBHOOK_TOKEN}" \
             --header "Content-Type: application/json" \
-            --header "Idempotency-Key: ${idempotency_key}" \
-            --data "${payload}"
+            --header "Idempotency-Key: ${idempotency_key}" --data "${payload}"
           if [[ "${SMOKE_TEST}" == "true" ]]; then
-            echo "Receiver smoke test accepted. The receiver must not enqueue a repair for axiom.ci.failure.test."
+            echo "Receiver smoke test accepted; it must not enqueue a repair for axiom.ci.failure.test."
           else
-            echo "Agent endpoint accepted the CI failure event."
+            if [[ "${SMOKE_TEST}" == "true" ]]; then
+            echo "Receiver smoke test accepted; it must not enqueue a repair for axiom.ci.failure.test."
+          else
+            echo "Incident event accepted by configured receiver."
+          fi
           fi

@@ -624,11 +624,20 @@ def workflow_permissions_are_read_only(lines: list[str], workflow_file: Path) ->
         )
         return violations
 
-    expected_permissions = (
-        [("contents", "contents", "read"), ("pages", "pages", "write"), ("id-token", "id-token", "write")]
-        if workflow_file.as_posix().endswith("/.github/workflows/deploy-control-center.yml")
-        else [("contents", "contents", "read")]
-    )
+    if workflow_file.as_posix().endswith("/.github/workflows/deploy-control-center.yml"):
+        expected_permissions = [
+            ("contents", "contents", "read"),
+            ("pages", "pages", "write"),
+            ("id-token", "id-token", "write"),
+        ]
+    elif workflow_file.as_posix().endswith("/.github/workflows/ci-failure-dispatch.yml"):
+        # Exact read-only scope needed to inspect the completed Actions run and logs.
+        expected_permissions = [
+            ("actions", "actions", "read"),
+            ("contents", "contents", "read"),
+        ]
+    else:
+        expected_permissions = [("contents", "contents", "read")]
     entries: list[tuple[str, str, str]] = []
     for candidate_index in range(permissions_index + 1, len(lines)):
         candidate = strip_yaml_comment(lines[candidate_index])
