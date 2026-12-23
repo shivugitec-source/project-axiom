@@ -42,7 +42,7 @@ class CiFailureDispatchSecurityTests(unittest.TestCase):
         self.assertIn('Authorization: Bearer ${AGENT_WEBHOOK_TOKEN}', self.workflow)
         self.assertIn("--proto '=https' --tlsv1.2", self.workflow)
         self.assertIn("--retry 3 --max-time 20", self.workflow)
-        self.assertIn("Do not retry permanent receiver responses", self.workflow)
+        self.assertIn("permanent 4xx responses are not retried", self.workflow)
 
     def test_smoke_event_is_distinct_and_never_claimed_as_repair(self):
         self.assertIn('event_type="axiom.ci.failure.test"', self.workflow)
