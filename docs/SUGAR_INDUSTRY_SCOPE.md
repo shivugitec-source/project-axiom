@@ -47,3 +47,35 @@ Before implementing the mill delivery lifecycle, validate with mill operators:
 
 ## Explicit exclusions
 No hardware/scale integration, calibration or legal-metrology evidence, duplicate-ticket policy, acceptance/rejection, quality testing, recovery calculation, payable quantity, price policy, procurement settlement, farmer payment, inventory posting, sugar production or production deployment is delivered. Those require separately validated mill operating and regulatory requirements.
+
+## Current local-profile API contract
+
+These endpoints are implemented for local-profile development and integration testing. They are **not exposed as production tenant APIs**. OIDC permission checks are covered by integration tests when OIDC is configured, but the controllers remain restricted to the `local` Spring profile.
+
+### Weighbridge master
+
+Base path: `/api/v1/tenants/{tenantId}/weighbridges`
+
+- `POST /` — create a weighbridge. Requires `weighbridge:manage`; request fields: `organizationId`, `code`, `name`; returns HTTP 201 and the created record.
+- `GET /?organizationId={uuid}` — list weighbridges for one organization. Requires `weighbridge:read`; results are ordered by code then UUID.
+
+### Cane delivery weighments
+
+Base path: `/api/v1/tenants/{tenantId}/sugar/cane-deliveries`
+
+- `POST /` — register a captured weighment. Requires `cane-delivery:manage`; request fields: `millOrganizationId`, `supplierPartyId`, `weighbridgeId`, `vehicleRegistration`, `grossKilograms`, `tareKilograms`, `weighedAt`; returns HTTP 201.
+- `GET /?millOrganizationId={uuid}` — list all captured weighments for one mill. Requires `cane-delivery:read`. This compatibility endpoint is unpaged.
+- `GET /page?millOrganizationId={uuid}&page={zeroBased}&size={1To100}` — bounded history page. Defaults are page 0 and size 50; maximum size is 100. The response includes `items`, `totalElements`, `page`, and `size`. Ordering is `weighed_at DESC, id ASC`; count and page rows are read in one repeatable-read, read-only transaction.
+
+### Request and validation semantics
+
+- Weight values are decimal kilograms. Gross and tare must be nonnegative and tare cannot exceed gross. Net kilograms are computed exactly as gross minus tare; no scale rounding is applied by the domain value object.
+- Vehicle registration is trimmed for leading/trailing Unicode whitespace and must contain 1–32 Unicode code points. Internal characters are preserved; the current contract does not uppercase or otherwise canonicalize registration values.
+- `weighedAt` is a required ISO-8601 instant. The supplied instant is preserved; no local time zone is inferred.
+- Weighbridge code and name are trimmed for leading/trailing Unicode whitespace and limited to 64 and 160 Unicode code points respectively.
+- Invalid request/domain values are returned as HTTP 400. Missing or invalid authentication/authorization is handled by the security chain.
+
+### Explicit interpretation boundary
+
+A successful registration means only that an immutable weighment capture record was stored. It does not mean the delivery was accepted, quality-approved, eligible for payment, or settled. The API does not currently define duplicate ticket or vehicle rules, correction/reversal, calibration evidence, quality sampling, recovery, pricing, payable quantity or farmer payment. Those semantics must be agreed with mill operators before the lifecycle is extended.
+
