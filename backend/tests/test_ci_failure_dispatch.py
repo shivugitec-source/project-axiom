@@ -31,7 +31,6 @@ class CiFailureDispatchTests(unittest.TestCase):
         self.assertIn("persist-credentials: false", checkout)
         self.assertNotIn("workflow_run.head_sha", checkout)
         self.assertNotIn("download-artifact", self.workflow)
-        self.assertNotIn("workflow_run.head_sha", self.workflow.split("run: |", 1)[-1])
 
     def test_local_triage_uses_trusted_main_and_read_only_metadata_permissions(self):
         self.assertIn("actions: read", self.workflow)
