@@ -47,8 +47,13 @@ class VerifyGitHubActionsPinsTests(unittest.TestCase):
     def test_accepts_exact_read_only_permissions_for_ci_failure_dispatch(self) -> None:
         self.write_workflow(
             ".github/workflows/ci-failure-dispatch.yml",
-            "permissions:\\n  actions: read\\n  contents: read\\n"
-            "jobs:\\n  triage:\\n    runs-on: ubuntu-latest\\n",
+            """permissions:
+  actions: read
+  contents: read
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+""",
             include_default_permissions=False,
         )
         self.assertEqual([], VERIFIER.verify_workflows(self.workflow_directory))
@@ -56,8 +61,14 @@ class VerifyGitHubActionsPinsTests(unittest.TestCase):
     def test_rejects_additional_permissions_for_ci_failure_dispatch(self) -> None:
         self.write_workflow(
             ".github/workflows/ci-failure-dispatch.yml",
-            "permissions:\\n  actions: read\\n  contents: read\\n  issues: write\\n"
-            "jobs:\\n  triage:\\n    runs-on: ubuntu-latest\\n",
+            """permissions:
+  actions: read
+  contents: read
+  issues: write
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+""",
             include_default_permissions=False,
         )
         errors = VERIFIER.verify_workflows(self.workflow_directory)
