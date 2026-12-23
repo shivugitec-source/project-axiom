@@ -1,0 +1,40 @@
+# Local application overlay; AXIOM_JAVA_RUNTIME_IMAGE must be a digest-pinned Java 21 runtime image.
+services:
+  axiom-migrator:
+    profiles: ["application"]
+    build:
+      context: ../..
+      dockerfile: deployment/containers/Dockerfile.migrator
+      args:
+        JAVA_RUNTIME_IMAGE: ${AXIOM_JAVA_RUNTIME_IMAGE:?Set AXIOM_JAVA_RUNTIME_IMAGE to a digest-pinned Java 21 runtime image}
+        JAR_FILE: backend/axiom-parent/axiom-migrator/target/axiom-migrator-0.1.0-SNAPSHOT.jar
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AXIOM_MIGRATION_DB_URL: jdbc:postgresql://postgres:5432/axiom
+      AXIOM_MIGRATION_DB_USERNAME: ${AXIOM_MIGRATION_DB_USERNAME:-axiom_migrator}
+      AXIOM_MIGRATION_DB_PASSWORD: ${AXIOM_MIGRATION_DB_PASSWORD:-axiom_migrator_dev_only}
+    restart: "no"
+
+  axiom-api:
+    profiles: ["application"]
+    build:
+      context: ../..
+      dockerfile: deployment/containers/Dockerfile.api
+      args:
+        JAVA_RUNTIME_IMAGE: ${AXIOM_JAVA_RUNTIME_IMAGE:?Set AXIOM_JAVA_RUNTIME_IMAGE to a digest-pinned Java 21 runtime image}
+        JAR_FILE: backend/axiom-parent/axiom-bootstrap/target/axiom-bootstrap-0.1.0-SNAPSHOT.jar
+    depends_on:
+      postgres:
+        condition: service_healthy
+      axiom-migrator:
+        condition: service_completed_successfully
+    environment:
+      AXIOM_DB_URL: jdbc:postgresql://postgres:5432/axiom
+      AXIOM_DB_USERNAME: ${AXIOM_DB_USERNAME:-axiom_app}
+      AXIOM_DB_PASSWORD: ${AXIOM_DB_PASSWORD:-axiom_dev_only}
+      AXIOM_SERVER_PORT: "8080"
+    ports:
+      - "${AXIOM_API_PORT:-8080}:8080"
+    restart: unless-stopped

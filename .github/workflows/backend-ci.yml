@@ -49,6 +49,8 @@ jobs:
           python3 backend/verify-migration-immutability.py "$BASE_SHA" "$HEAD_SHA"
       - name: Verify modular-monolith dependency boundaries
         run: python3 backend/verify-module-dependencies.py
+      - name: Verify deployment container contract
+        run: python3 backend/verify-container-runtime-contract.py
       - name: Test modular-monolith dependency verifier
         run: python3 -m unittest discover -s backend/tests -p 'test_*.py' -v
       - name: Validate Control Center JavaScript syntax
